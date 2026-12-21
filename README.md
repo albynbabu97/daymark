@@ -34,6 +34,8 @@ The debug APK is in app/build/outputs/apk/debug. Production builds are unsigned 
 
 ## Configure production signing once
 
+For the first v1.0.0 release only, if you have no existing key, use Bash with JDK 17, OpenSSL and GitHub CLI on your trusted machine. Run `gh auth login` with an account that can manage repository secrets, then `bash scripts/first-release.sh` from the main checkout. It creates a permanent key and password under ~/daymark-signing, sets the four secrets, and reruns the tagged workflow. Keep a secure offline backup of that directory. If setup stops after generating the key, reuse it with the manual steps below. The alias is daymark and both passwords are in the password file.
+
 Use a trusted machine and an encrypted directory outside the checkout. Keep an offline copy of the key, alias and passwords in secure storage. Losing the key prevents in-place updates. Reuse an existing signing key if you already distributed Daymark.
 
 ```sh
@@ -63,4 +65,4 @@ The tag minus v becomes versionName. The workflow run number supplies versionCod
 
 ## Verification plan
 
-Automated JVM tests cover recurrence boundaries, leap months, multiple slots, missed days and adherence. Before distribution on a new device, test fresh install, check-in and undo, date correction, process restart, reboot scheduling, notification buttons, widget refresh, biometric reentry, backup round-trip and installation of a newer signed APK over the previous one.
+An Android 14 Robolectric test creates and completes a habit and opens Streaks. JVM tests cover recurrence boundaries, leap months, multiple slots, missed days and adherence. Before distribution on a new device, test fresh install, check-in and undo, date correction, process restart, reboot scheduling, notification buttons, widget refresh, biometric reentry, backup round-trip and installation of a newer signed APK over the previous one.
