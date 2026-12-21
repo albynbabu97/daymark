@@ -4,7 +4,6 @@ import android.app.*
 import android.appwidget.*
 import android.content.*
 import android.net.Uri
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import java.time.*
 import kotlinx.coroutines.*
@@ -19,13 +18,15 @@ private const val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLA
 private fun Context.openApp() =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), flags)
 
-private fun Context.signal(t: Task, action: String) =
+internal fun Context.signal(t: Task, action: String) =
     PendingIntent.getBroadcast(
         this,
         0,
         Intent(this, Reminder::class.java)
             .setAction(action)
-            .setData(Uri.parse("daymark://task/${t.h.id}/${t.slot}/${t.day}")),
+            .setData(
+                Uri.parse("daymark://task/${t.h.id}/${t.slot.ifEmpty { "untimed" }}/${t.day}")
+            ),
         flags,
     )
 
@@ -34,17 +35,8 @@ suspend fun Context.history(): History {
     return History(dao.habits().first(), dao.marks().first(), LocalDate.now().toEpochDay())
 }
 
-fun Context.refresh(h: History) {
-    val tasks = h.tasks(h.today)
-    val view = RemoteViews(packageName, R.layout.summary)
-    view.setTextViewText(
-        R.id.summary,
-        if (locked) "Daymark  •  Unlock"
-        else "Daymark   /   Today\n${tasks.count { it.state=="Done" }} of ${tasks.size} complete",
-    )
-    view.setOnClickPendingIntent(R.id.summary, openApp())
-    AppWidgetManager.getInstance(this)
-        .updateAppWidget(ComponentName(this, SummaryWidget::class.java), view)
+suspend fun Context.refresh(h: History) {
+    updateWidgets(h)
     val alarms = getSystemService(AlarmManager::class.java)
     val now = ZonedDateTime.now()
     for (habit in h.habits.filter { !it.archived && it.times.isNotEmpty() }) {
@@ -67,42 +59,33 @@ fun Context.refresh(h: History) {
     }
 }
 
-class SummaryWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        val ticket = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                c.refresh(c.history())
-            } finally {
-                ticket.finish()
-            }
-        }
-    }
-}
-
 class Reminder : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val ticket = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val parts = i.data?.pathSegments
-                if (parts?.size == 3) {
-                    val history = c.history()
-                    val task =
-                        history.tasks(history.today).find {
-                            it.h.id == parts[0] &&
-                                it.slot == parts[1] &&
-                                it.day.toString() == parts[2] &&
-                                it.state == "Open" &&
-                                !it.h.archived
-                        }
-                    if (task != null) handle(c, task, i.action)
-                }
-                c.refresh(c.history())
+                process(c, i)
             } finally {
                 ticket.finish()
             }
         }
+    }
+
+    internal suspend fun process(c: Context, i: Intent) {
+        val parts = i.data?.pathSegments
+        if (parts?.size == 3) {
+            val history = c.history()
+            val task =
+                history.tasks(history.today).find {
+                    it.h.id == parts[0] &&
+                        it.slot.ifEmpty { "untimed" } == parts[1] &&
+                        it.day.toString() == parts[2] &&
+                        it.state == "Open" &&
+                        !it.h.archived
+                }
+            if (task != null) handle(c, task, i.action)
+        }
+        c.refresh(c.history())
     }
 
     private suspend fun handle(c: Context, t: Task, action: String?) {

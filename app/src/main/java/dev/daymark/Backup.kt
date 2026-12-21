@@ -209,7 +209,14 @@ class Backups(private val a: MainActivity) {
 }
 
 @Composable
-fun MainActivity.Settings() {
+fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
+    Panel(orange, Modifier.fillMaxWidth()) {
+        Title("Appearance")
+        Caption("Theme for Daymark and home widgets")
+        Choices(listOf("Dark", "Light"), if (light) "Light" else "Dark") {
+            changeTheme(it == "Light")
+        }
+    }
     var lock by remember { mutableStateOf(locked) }
     var restore by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()

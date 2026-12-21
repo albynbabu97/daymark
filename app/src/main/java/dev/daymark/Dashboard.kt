@@ -19,11 +19,16 @@ import androidx.compose.ui.unit.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-val orange = Color(0xFFFFA064)
-val mint = Color(0xFF64E7AE)
-val lilac = Color(0xFFC3AAFF)
-val muted = Color(0xFFB6B3BE)
-val coal = Color(0xFF151519)
+val orange
+    @Composable get() = MaterialTheme.colorScheme.tertiary
+val mint
+    @Composable get() = MaterialTheme.colorScheme.secondary
+val lilac
+    @Composable get() = MaterialTheme.colorScheme.primary
+val muted
+    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+val coal
+    @Composable get() = MaterialTheme.colorScheme.surface
 val curve = RoundedCornerShape(26.dp)
 
 fun Long.date(): LocalDate = LocalDate.ofEpochDay(this)
@@ -32,6 +37,7 @@ fun Long.label(pattern: String) = date().format(DateTimeFormatter.ofPattern(patt
 
 @Composable
 fun Panel(tint: Color, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
+    val glow = if (coal == Color.White) .14f else .39f
     Column(
         modifier
             .clip(curve)
@@ -39,7 +45,7 @@ fun Panel(tint: Color, modifier: Modifier = Modifier, body: @Composable ColumnSc
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
-                        listOf(tint.copy(alpha = .39f), Color.Transparent),
+                        listOf(tint.copy(alpha = glow), Color.Transparent),
                         Offset(size.width * .88f, -size.height * .04f),
                         size.maxDimension * .94f,
                     )
@@ -91,11 +97,16 @@ fun Week(day: Long, select: (Long) -> Unit) {
                     .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Caption(d.label("EEE").take(2), if (active) Color.Black else muted)
+                Caption(
+                    d.label("EEE").take(2),
+                    if (active) MaterialTheme.colorScheme.onTertiary else muted,
+                )
                 Spacer(Modifier.height(5.dp))
                 Text(
                     d.label("d"),
-                    color = if (active) Color.Black else Color.White,
+                    color =
+                        if (active) MaterialTheme.colorScheme.onTertiary
+                        else MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -147,7 +158,7 @@ fun Dashboard(
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor = orange,
-                        contentColor = Color.Black,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
                     ),
             ) {
                 Text("+  Habit")
@@ -162,10 +173,11 @@ fun Dashboard(
             Panel(mint, Modifier.fillMaxWidth()) {
                 Caption("PROGRESS", mint)
                 Box(contentAlignment = Alignment.Center) {
+                    val ring = mint
                     Canvas(Modifier.size(90.dp).padding(5.dp)) {
                         val stroke = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
-                        drawCircle(mint.copy(alpha = .14f), style = stroke)
-                        drawArc(mint, -90f, 360f * fraction, false, style = stroke)
+                        drawCircle(ring.copy(alpha = .14f), style = stroke)
+                        drawArc(ring, -90f, 360f * fraction, false, style = stroke)
                     }
                     Text("$done / ${tasks.size}", fontWeight = FontWeight.Bold)
                 }
@@ -184,7 +196,9 @@ fun Heat(history: History) {
             (end - 111..end).map { if (it <= history.today) history.tasks(it) else emptyList() }
         }
     val all = days.flatten()
-    Panel(Color(0xFF56301C), Modifier.fillMaxWidth()) {
+    val empty = if (coal == Color.White) Color(0xFFE8DFDB) else Color(0xFF302925)
+    val heat = orange
+    Panel(if (coal == Color.White) orange else Color(0xFF56301C), Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Title("Consistency")
             Text(if (all.isEmpty()) "—" else "${all.percent()}%", color = orange, fontSize = 21.sp)
@@ -198,8 +212,8 @@ fun Heat(history: History) {
             val step = size.width / 16
             days.forEachIndexed { i, tasks ->
                 val color =
-                    if (tasks.none { it.state == "Done" }) Color(0xFF302925)
-                    else orange.copy(alpha = .24f + .0076f * tasks.percent())
+                    if (tasks.none { it.state == "Done" }) empty
+                    else heat.copy(alpha = .24f + .0076f * tasks.percent())
                 drawRoundRect(
                     color,
                     Offset(i / 7 * step, i % 7 * step),
@@ -208,7 +222,7 @@ fun Heat(history: History) {
                 )
             }
         }
-        Caption("Mon – Sun    /    Brighter means more complete")
+        Caption("Mon – Sun    /    Deeper color means more complete")
     }
 }
 
@@ -251,7 +265,8 @@ fun Month(history: History, day: Long, select: (Long) -> Unit) {
                                 Modifier.fillMaxWidth()
                                     .clip(curve)
                                     .background(
-                                        if (day == d) Color(0xFF594378) else Color.Transparent
+                                        if (day == d) MaterialTheme.colorScheme.primaryContainer
+                                        else Color.Transparent
                                     )
                                     .clickable { select(d) }
                                     .padding(vertical = 8.dp),

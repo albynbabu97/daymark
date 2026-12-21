@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.room.withTransaction
 import java.time.*
@@ -69,18 +70,46 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         access = !locked
         if (locked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
         setContent {
-            MaterialTheme(
-                colorScheme =
+            var light by remember { mutableStateOf(preferences.getBoolean("light", false)) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+            val palette =
+                if (light)
+                    lightColorScheme(
+                        background = Color(0xFFF6F5FA),
+                        surface = Color.White,
+                        primary = Color(0xFF6039A2),
+                        secondary = Color(0xFF006747),
+                        tertiary = Color(0xFF9F4000),
+                        onSurfaceVariant = Color(0xFF514D5C),
+                    )
+                else
                     darkColorScheme(
-                        primary = lilac,
                         background = Color.Black,
-                        surface = coal,
+                        surface = Color(0xFF151519),
+                        primary = Color(0xFFC3AAFF),
+                        secondary = Color(0xFF64E7AE),
+                        tertiary = Color(0xFFFFA064),
+                        onSurfaceVariant = Color(0xFFB6B3BE),
                         onBackground = Color.White,
                     )
-            ) {
-                Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
-                    if (access) Home()
+            MaterialTheme(colorScheme = palette) {
+                Surface(
+                    Modifier.fillMaxSize(),
+                    color = palette.background,
+                    contentColor = palette.onBackground,
+                ) {
+                    if (access)
+                        Home(light) { value ->
+                            preferences.edit().putBoolean("light", value).apply()
+                            light = value
+                        }
                     else
                         Box(contentAlignment = Alignment.Center) {
                             Button({ authenticate { access = true } }) { Text("Unlock Daymark") }
@@ -90,8 +119,20 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private var widgetLaunch by mutableIntStateOf(0)
+    private var selectedTab by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasExtra("destination")) {
+            selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
+            widgetLaunch++
+        }
+    }
+
     @Composable
-    fun Home() {
+    fun Home(light: Boolean, changeTheme: (Boolean) -> Unit) {
         val db = database()
         val dao = db.store()
         val scope = rememberCoroutineScope()
@@ -99,7 +140,7 @@ class MainActivity : FragmentActivity() {
         val marks by remember { dao.marks() }.collectAsState(emptyList())
         val counters by remember { dao.counters() }.collectAsState(emptyList())
         var now by remember { mutableStateOf(LocalDateTime.now()) }
-        var day by remember { mutableLongStateOf(now.toLocalDate().toEpochDay()) }
+        var day by remember(widgetLaunch) { mutableLongStateOf(now.toLocalDate().toEpochDay()) }
         val today = now.toLocalDate().toEpochDay()
         LaunchedEffect(Unit) {
             while (true) {
@@ -109,10 +150,10 @@ class MainActivity : FragmentActivity() {
             }
         }
         val history = remember(habits, marks, today) { History(habits, marks, today) }
-        LaunchedEffect(history) {
+        LaunchedEffect(history, counters, light) {
             withContext(Dispatchers.IO) { refresh(this@MainActivity.history()) }
         }
-        var tab by remember { mutableIntStateOf(0) }
+
         var editor by remember { mutableStateOf<Habit?>(null) }
         val add = { editor = Habit(name = "", start = day) }
         val edit: (Habit) -> Unit = { editor = it }
@@ -126,12 +167,12 @@ class MainActivity : FragmentActivity() {
                 Icons.Default.Favorite,
                 Icons.Default.Settings,
             )
-        BackHandler(tab != 0 || day != today) {
-            tab = 0
+        BackHandler(selectedTab != 0 || day != today) {
+            selectedTab = 0
             day = today
         }
         Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
-            key(tab) {
+            key(selectedTab, widgetLaunch) {
                 Column(
                     Modifier.weight(1f)
                         .verticalScroll(rememberScrollState())
@@ -142,26 +183,26 @@ class MainActivity : FragmentActivity() {
                         Column(Modifier.weight(1f)) {
                             Caption("D A Y M A R K     /     " + day.label("MMM d, yyyy"), orange)
                             Text(
-                                if (tab == 0)
+                                if (selectedTab == 0)
                                     when (now.hour) {
                                         in 0..11 -> "Good morning"
                                         in 12..17 -> "Good afternoon"
                                         else -> "Good evening"
                                     }
-                                else labels[tab],
+                                else labels[selectedTab],
                                 fontSize = 29.sp,
                                 letterSpacing = (-1).sp,
                             )
                         }
-                        if (tab == 0 || tab == 1)
+                        if (selectedTab == 0 || selectedTab == 1)
                             IconButton(add, Modifier.background(coal, CircleShape)) {
                                 Icon(Icons.Default.Add, "Add habit")
                             }
                     }
-                    when (tab) {
+                    when (selectedTab) {
                         0,
                         3 -> {
-                            if (tab == 3 || day != today)
+                            if (selectedTab == 3 || day != today)
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -170,10 +211,10 @@ class MainActivity : FragmentActivity() {
                                     TextButton({ day = today }) { Text("Today") }
                                     TextButton({ day += 7 }) { Text("Week ›") }
                                 }
-                            if (tab == 3) Month(history, day) { day = it }
+                            if (selectedTab == 3) Month(history, day) { day = it }
                             else Week(day) { day = it }
                             val tasks = history.tasks(day)
-                            if (tab == 0) Dashboard(history, day, tasks, add, edit)
+                            if (selectedTab == 0) Dashboard(history, day, tasks, add, edit)
                             Title(day.label("EEEE, MMM d"))
                             if (tasks.isEmpty())
                                 Caption("Nothing scheduled. Add a habit to get started.")
@@ -248,9 +289,9 @@ class MainActivity : FragmentActivity() {
                         4 ->
                             Insights(history) {
                                 day = it
-                                tab = 3
+                                selectedTab = 3
                             }
-                        5 -> Settings()
+                        5 -> Settings(light, changeTheme)
                     }
                 }
             }
@@ -264,12 +305,20 @@ class MainActivity : FragmentActivity() {
                 labels.forEachIndexed { i, label ->
                     IconButton(
                         {
-                            tab = i
+                            selectedTab = i
                             if (i == 0) day = today
                         },
-                        Modifier.background(if (i == tab) lilac else Color.Transparent, CircleShape),
+                        Modifier.background(
+                            if (i == selectedTab) lilac else Color.Transparent,
+                            CircleShape,
+                        ),
                     ) {
-                        Icon(icons[i], label, tint = if (i == tab) Color.Black else muted)
+                        Icon(
+                            icons[i],
+                            label,
+                            tint =
+                                if (i == selectedTab) MaterialTheme.colorScheme.onPrimary else muted,
+                        )
                     }
                 }
             }

@@ -16,6 +16,19 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 - Insights compares completed check-ins with all scheduled opportunities through today, including pending items. The heatmap covers the current week and 15 prior weeks. Tap a missed date in Insights to review it.
 - Add the Daymark widget from the launcher. Biometric lock hides widget and notification details and guards the UI after leaving. It requires enrolled biometrics. Keep your enrollment available. The lock does not encrypt the database or exports.
 
+## Appearance and widgets
+
+Choose Dark (default) or Light in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
+
+Long-press the Android home screen, choose Widgets and look for Daymark. Resize the widget to fit your launcher.
+
+- **Today** shows completed, open and missed check-ins.
+- **Quick Check-in** shows the earliest unfinished timed item today, followed by untimed items. Tap Done to record it. To undo, open Today and clear the check mark.
+- **Longest Streak** compares current active habit streaks and manual counters. Tap to open Streaks.
+- **Last 7 Days** shows adherence, completions and misses through today. Tap to open Insights.
+
+Widgets refresh after edits, check-ins and theme changes. Android schedules periodic updates and may delay them during power saving. Enabling biometric lock hides widget data and removes the Done button.
+
 ## Backups
 
 Settings exports plain JSON via the Android file picker or creates a snapshot in private Google Drive app data. Restore replaces habits, counters and marks transactionally. Privacy settings stay device-local. Keep exports in trusted storage. Drive backup is manual and restores the newest snapshot. Older snapshots remain in Drive until cleared.
