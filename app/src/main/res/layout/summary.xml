@@ -1,0 +1,1 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="16dp" android:gravity="center_vertical" android:textColor="#FFB278" android:background="#EE18151F" android:textSize="17sp" android:text="Daymark"/>
