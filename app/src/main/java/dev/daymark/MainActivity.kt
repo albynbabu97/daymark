@@ -1,0 +1,300 @@
+package dev.daymark
+
+import android.os.*
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.compose.*
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.*
+import androidx.fragment.app.FragmentActivity
+import androidx.room.withTransaction
+import java.time.*
+import kotlinx.coroutines.*
+
+class MainActivity : FragmentActivity() {
+    val backups = Backups(this)
+    private var access by mutableStateOf(false)
+    private val permission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            if (!it) toast("Enable notifications in Android Settings for reminders")
+        }
+
+    fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    fun authenticate(success: () -> Unit) {
+        if (BiometricManager.from(this).canAuthenticate() != BiometricManager.BIOMETRIC_SUCCESS) {
+            toast("Enroll a biometric in Android Settings first")
+            return
+        }
+        BiometricPrompt(
+                this,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        result: BiometricPrompt.AuthenticationResult
+                    ) = success()
+                },
+            )
+            .authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Unlock Daymark")
+                    .setNegativeButtonText("Cancel")
+                    .build()
+            )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("reading", backups.reading)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (locked) access = false
+    }
+
+    override fun onCreate(state: Bundle?) {
+        backups.reading = state?.getBoolean("reading") ?: false
+        super.onCreate(state)
+        enableEdgeToEdge()
+        access = !locked
+        if (locked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContent {
+            MaterialTheme(
+                colorScheme =
+                    darkColorScheme(
+                        primary = lilac,
+                        background = Color.Black,
+                        surface = coal,
+                        onBackground = Color.White,
+                    )
+            ) {
+                Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
+                    if (access) Home()
+                    else
+                        Box(contentAlignment = Alignment.Center) {
+                            Button({ authenticate { access = true } }) { Text("Unlock Daymark") }
+                        }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun Home() {
+        val db = database()
+        val dao = db.store()
+        val scope = rememberCoroutineScope()
+        val habits by remember { dao.habits() }.collectAsState(emptyList())
+        val marks by remember { dao.marks() }.collectAsState(emptyList())
+        val counters by remember { dao.counters() }.collectAsState(emptyList())
+        var now by remember { mutableStateOf(LocalDateTime.now()) }
+        var day by remember { mutableLongStateOf(now.toLocalDate().toEpochDay()) }
+        val today = now.toLocalDate().toEpochDay()
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(30000)
+                if (day == now.toLocalDate().toEpochDay()) day = LocalDate.now().toEpochDay()
+                now = LocalDateTime.now()
+            }
+        }
+        val history = remember(habits, marks, today) { History(habits, marks, today) }
+        LaunchedEffect(history) {
+            withContext(Dispatchers.IO) { refresh(this@MainActivity.history()) }
+        }
+        var tab by remember { mutableIntStateOf(0) }
+        var editor by remember { mutableStateOf<Habit?>(null) }
+        val add = { editor = Habit(name = "", start = day) }
+        val edit: (Habit) -> Unit = { editor = it }
+        val labels = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
+        val icons =
+            listOf(
+                Icons.Default.Home,
+                Icons.Default.List,
+                Icons.Default.Star,
+                Icons.Default.DateRange,
+                Icons.Default.Favorite,
+                Icons.Default.Settings,
+            )
+        BackHandler(tab != 0 || day != today) {
+            tab = 0
+            day = today
+        }
+        Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+            key(tab) {
+                Column(
+                    Modifier.weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Caption("D A Y M A R K     /     " + day.label("MMM d, yyyy"), orange)
+                            Text(
+                                if (tab == 0)
+                                    when (now.hour) {
+                                        in 0..11 -> "Good morning"
+                                        in 12..17 -> "Good afternoon"
+                                        else -> "Good evening"
+                                    }
+                                else labels[tab],
+                                fontSize = 29.sp,
+                                letterSpacing = (-1).sp,
+                            )
+                        }
+                        if (tab == 0 || tab == 1)
+                            IconButton(add, Modifier.background(coal, CircleShape)) {
+                                Icon(Icons.Default.Add, "Add habit")
+                            }
+                    }
+                    when (tab) {
+                        0,
+                        3 -> {
+                            if (tab == 3 || day != today)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    TextButton({ day -= 7 }) { Text("‹ Week") }
+                                    TextButton({ day = today }) { Text("Today") }
+                                    TextButton({ day += 7 }) { Text("Week ›") }
+                                }
+                            if (tab == 3) Month(history, day) { day = it }
+                            else Week(day) { day = it }
+                            val tasks = history.tasks(day)
+                            if (tab == 0) Dashboard(history, day, tasks, add, edit)
+                            Title(day.label("EEEE, MMM d"))
+                            if (tasks.isEmpty())
+                                Caption("Nothing scheduled. Add a habit to get started.")
+                            tasks.forEach { t ->
+                                Panel(
+                                    when (t.state) {
+                                        "Done" -> mint
+                                        "Missed" -> orange
+                                        else -> lilac
+                                    },
+                                    Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).clickable { edit(t.h) }) {
+                                            Caption(
+                                                t.h.kind + "   /   " + t.slot.ifEmpty { "Any time" }
+                                            )
+                                            Title(t.h.name)
+                                            if (t.h.note.isNotBlank()) Text(t.h.note)
+                                        }
+                                        if (day <= today)
+                                            Checkbox(
+                                                t.state == "Done",
+                                                { checked ->
+                                                    scope.launch {
+                                                        if (checked) dao.save(t.mark("Done"))
+                                                        else dao.remove(t.mark(""))
+                                                    }
+                                                },
+                                            )
+                                    }
+                                    if (t.state != "Done" && day <= today)
+                                        TextButton(
+                                            {
+                                                scope.launch {
+                                                    if (t.state == "Missed") dao.remove(t.mark(""))
+                                                    else dao.save(t.mark("Missed"))
+                                                }
+                                            },
+                                            enabled = day == today,
+                                        ) {
+                                            Text(
+                                                if (t.state == "Open") "Mark missed"
+                                                else if (day == today) "Missed • undo"
+                                                else "Missed",
+                                                color = orange,
+                                            )
+                                        }
+                                }
+                            }
+                        }
+                        1 -> {
+                            Button(add) { Text("New habit") }
+                            habits
+                                .sortedBy { it.archived }
+                                .forEach { h ->
+                                    Panel(
+                                        if (h.archived) muted else lilac,
+                                        Modifier.fillMaxWidth().clickable { edit(h) },
+                                    ) {
+                                        Caption(if (h.archived) "Archived" else h.kind)
+                                        Title(h.name)
+                                        Text(
+                                            if (h.rule == "Once") h.start.date().toString()
+                                            else "Every ${h.interval} ${h.rule.lowercase()}"
+                                        )
+                                        Caption(h.times.ifEmpty { "Any time" })
+                                    }
+                                }
+                        }
+                        2 -> Streaks(history, counters, dao)
+                        4 ->
+                            Insights(history) {
+                                day = it
+                                tab = 3
+                            }
+                        5 -> Settings()
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .background(coal, CircleShape)
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                labels.forEachIndexed { i, label ->
+                    IconButton(
+                        {
+                            tab = i
+                            if (i == 0) day = today
+                        },
+                        Modifier.background(if (i == tab) lilac else Color.Transparent, CircleShape),
+                    ) {
+                        Icon(icons[i], label, tint = if (i == tab) Color.Black else muted)
+                    }
+                }
+            }
+        }
+        editor?.let { h ->
+            Editor(
+                h,
+                habits.any { it.id == h.id },
+                { editor = null },
+                { updated ->
+                    scope.launch { dao.save(updated) }
+                    if (updated.times.isNotEmpty() && Build.VERSION.SDK_INT >= 33)
+                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    editor = null
+                },
+                {
+                    scope.launch {
+                        db.withTransaction {
+                            dao.clear(h.id)
+                            dao.remove(h)
+                        }
+                    }
+                    editor = null
+                },
+            )
+        }
+    }
+}

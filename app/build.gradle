@@ -11,8 +11,8 @@ android {
         applicationId 'dev.daymark'
         minSdk 26
         targetSdk 35
-        versionCode (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName System.getenv('DAYMARK_VERSION') ?: '0.1.0-local'
+        versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+        versionName = System.getenv('DAYMARK_VERSION') ?: '0.1.0-local'
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
     buildFeatures { compose true }
@@ -23,6 +23,7 @@ android {
     kotlinOptions { jvmTarget = '17' }
 }
 dependencies {
+    implementation 'com.google.code.gson:gson:2.11.0'
     implementation platform('androidx.compose:compose-bom:2024.12.01')
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-core'

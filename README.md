@@ -1,0 +1,66 @@
+# Daymark
+
+Offline-first habits and reminders for Android 8 and up. Kotlin, Material 3, Compose and Room. No server is required.
+
+## Install and update
+
+Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Choose a stable version, download the Daymark APK, open it and allow installations from that browser or file manager when Android asks. You can turn this permission off after installation. For upgrades, install the newer stable APK over the existing one. Keep the same signing key and package ID (`dev.daymark`). Back up before updating. Uninstalling erases local data.
+
+## Daily use
+
+- Tap + to create a habit. Choose a category and add product steps or dosage notes. Use 24-hour alert times separated by commas. Each time has its own check-in. Empty times give one untimed check-in.
+- Choose once, every 1–99 days, selected weekdays every 1–99 Monday-based weeks, or every 1–99 months. Monthly dates clamp to the last day of shorter months. The start and optional end dates are inclusive.
+- Allow notifications. Done, Missed and 10-minute snooze work from notifications. Android can delay inexact alarms, especially during idle mode. Snoozes expire at midnight. Do not rely on this app for time-critical medical alerts.
+- Tap a name to edit. Changing dates or times recalculates the schedule and only matching historical check-ins count. Archiving stops scheduling from today. Resuming reinstates the original schedule including the archived period.
+- Unfinished tasks become missed at local midnight. Open Calendar to correct earlier dates. A habit streak counts fully completed scheduled days. Rest days and an unfinished current day preserve the run. A missed day breaks it. Manual streaks count elapsed calendar days since the chosen date. Reset preserves the best duration.
+- Insights compares completed check-ins with all scheduled opportunities through today, including pending items. The heatmap covers the current week and 15 prior weeks. Tap a missed date in Insights to review it.
+- Add the Daymark widget from the launcher. Biometric lock hides widget and notification details and guards the UI after leaving. It requires enrolled biometrics. Keep your enrollment available. The lock does not encrypt the database or exports.
+
+## Backups
+
+Settings exports plain JSON via the Android file picker or creates a snapshot in private Google Drive app data. Restore replaces habits, counters and marks transactionally. Privacy settings stay device-local. Keep exports in trusted storage. Drive backup is manual and restores the newest snapshot. Older snapshots remain in Drive until cleared.
+
+To enable Drive, create a Google Cloud project, enable Google Drive API, configure the OAuth consent screen and register the `https://www.googleapis.com/auth/drive.appdata` scope. Add your Google account as a test user during testing. Register an Android OAuth client for `dev.daymark` with the stable signing certificate SHA-1 from `keytool -list -v -keystore daymark.jks -alias daymark`. Register a separate client for `dev.daymark.debug` and its signing fingerprint if testing locally. No client secret belongs in the APK. Use a device with Google Play services and approve access at first backup. Publish the OAuth app when ready for other accounts.
+
+## Build and test
+
+Use JDK 17, Android SDK platform 35 and build tools 34.0.0. Set ANDROID_HOME or sdk.dir in local.properties. Run the checked-in Gradle wrapper.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug assembleRelease
+```
+
+The debug APK is in app/build/outputs/apk/debug. Production builds are unsigned until the release job. Main pushes and PRs run tests, assemble debug and retain the artifact for 14 days. See [Actions](https://github.com/albynbabu97/daymark/actions/workflows/android.yml).
+
+## Configure production signing once
+
+Use a trusted machine and an encrypted directory outside the checkout. Keep an offline copy of the key, alias and passwords in secure storage. Losing the key prevents in-place updates. Reuse an existing signing key if you already distributed Daymark.
+
+```sh
+umask 077
+keytool -genkeypair -storetype JKS -keystore daymark.jks -alias daymark \
+  -keyalg RSA -keysize 4096 -validity 36500
+gh auth login
+repo=albynbabu97/daymark
+base64 < daymark.jks | tr -d '\n' | gh secret set DAYMARK_KEYSTORE_BASE64 -R "$repo"
+gh secret set DAYMARK_KEYSTORE_PASSWORD -R "$repo"
+gh secret set DAYMARK_KEY_ALIAS -R "$repo"
+gh secret set DAYMARK_KEY_PASSWORD -R "$repo"
+```
+
+Enter the store password, alias (daymark) and private key password at the corresponding prompts. Alternatively use Settings → Secrets and variables → Actions → Repository secrets. Never commit the key or base64. Restrict tag creation to trusted maintainers using a repository ruleset for v*. Review workflow changes before tagging.
+
+## Publish
+
+After tests pass, from a clean main checkout at the intended commit, use a fresh numeric version.
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The tag minus v becomes versionName. The workflow run number supplies versionCode. Keep this workflow's run history and publish in order. A stable release requires all four secrets. The release job aligns, signs and verifies the APK before publishing. If setup fails, correct the secrets and rerun failed jobs for the same tag. Reruns preserve an existing asset. Use a new tag for any changed binary. Only an explicit -debug suffix designates a debug prerelease. Debug installations use a separate ID and temporary runner keys. Transfer data via JSON between debug and stable.
+
+## Verification plan
+
+Automated JVM tests cover recurrence boundaries, leap months, multiple slots, missed days and adherence. Before distribution on a new device, test fresh install, check-in and undo, date correction, process restart, reboot scheduling, notification buttons, widget refresh, biometric reentry, backup round-trip and installation of a newer signed APK over the previous one.
