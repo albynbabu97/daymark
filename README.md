@@ -14,7 +14,7 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 - Tap a name to edit. Changing dates or times recalculates the schedule and only matching historical check-ins count. Archiving stops scheduling from today. Resuming reinstates the original schedule including the archived period.
 - Unfinished tasks become missed at local midnight. Open Calendar to correct earlier dates. A habit streak counts fully completed scheduled days. Rest days and an unfinished current day preserve the run. A missed day breaks it. Manual streaks count elapsed calendar days since the chosen date. Reset preserves the best duration.
 - Insights compares completed check-ins with all scheduled opportunities through today, including pending items. The heatmap covers the current week and 15 prior weeks. Tap a missed date in Insights to review it.
-- Add the Daymark widget from the launcher. Biometric lock hides widget and notification details and guards the UI after leaving. It requires enrolled biometrics. Keep your enrollment available. The lock does not encrypt the database or exports.
+- Add the Daymark widget from the launcher. Biometric lock hides notification details and guards the UI after leaving. It requires enrolled biometrics. Keep your enrollment available. The lock does not encrypt the database or exports.
 
 ## Appearance and widgets
 
@@ -23,11 +23,17 @@ Choose Dark (default) or Light in Settings → Appearance. The choice is saved o
 Long-press the Android home screen, choose Widgets and look for Daymark. Resize the widget to fit your launcher.
 
 - **Today** shows completed, open and missed check-ins.
-- **Quick Check-in** shows the earliest unfinished timed item today, followed by untimed items. Tap Done to record it. To undo, open Today and clear the check mark.
+- **Quick Check-in** shows the earliest unfinished timed item today, followed by untimed items. Tap the check mark to record it. To undo, open Today and clear the check mark.
 - **Longest Streak** compares current active habit streaks and manual counters. Tap to open Streaks.
 - **Last 7 Days** shows adherence, completions and misses through today. Tap to open Insights.
 
-Widgets refresh after edits, check-ins and theme changes. Android schedules periodic updates and may delay them during power saving. Enabling biometric lock hides widget data and removes the Done button.
+Widgets refresh after edits, check-ins and theme changes. Android schedules periodic updates and may delay them during power saving. The picker uses sample data. If your launcher caches an earlier icon preview, remove the old widget and add it again after opening the updated app.
+
+With biometric lock enabled, choose Settings → Home screen widgets.
+
+- **Summary** (default) displays totals and streak lengths. Habit names and direct check-ins stay hidden.
+- **Full** shows names and allows anyone who can access your home screen to mark a habit done without unlocking Daymark. The app and notifications remain protected.
+- **Private** displays only shortcuts, with no progress or names.
 
 ## Backups
 

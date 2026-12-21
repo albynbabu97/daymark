@@ -114,6 +114,8 @@ class Reminder : BroadcastReceiver() {
                     c.signal(t, label),
                 )
             if (manager.areNotificationsEnabled()) manager.notify(key, 1, n.build())
+        } else if (action == "widgetDone") {
+            if (c.widgetMode == "Full") c.database().store().save(t.mark("Done"))
         } else if (!c.locked) {
             when (action) {
                 "10 min" ->

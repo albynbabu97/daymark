@@ -219,7 +219,6 @@ fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
     }
     var lock by remember { mutableStateOf(locked) }
     var restore by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
     Panel(lilac, Modifier.fillMaxWidth()) {
         Title("Privacy")
         Caption("Lock on leaving Daymark and hide reminder details.")
@@ -230,10 +229,30 @@ fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
                 if (lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 getSystemService(NotificationManager::class.java).cancelAll()
-                scope.launch(Dispatchers.IO) { refresh(history()) }
+                lifecycleScope.launch(Dispatchers.IO) { refresh(history()) }
             }
         }) {
             Text(if (lock) "Disable biometric lock" else "Enable biometric lock")
+        }
+    }
+    if (lock) {
+        var mode by remember { mutableStateOf(widgetMode) }
+        Panel(mint, Modifier.fillMaxWidth()) {
+            Title("Home screen widgets")
+            Choices(listOf("Summary", "Full", "Private"), mode) { choice ->
+                mode = choice
+                preferences.edit().putString("widgetMode", choice).apply()
+                lifecycleScope.launch(Dispatchers.IO) { updateWidgets(history()) }
+            }
+            Caption(
+                when (mode) {
+                    "Full" ->
+                        "Anyone with access to your home screen can see names and check off habits."
+                    "Private" -> "Show only shortcuts to the app."
+                    else ->
+                        "Show progress only. Names stay hidden and check-ins require unlocking Daymark."
+                }
+            )
         }
     }
     Panel(mint, Modifier.fillMaxWidth()) {

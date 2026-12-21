@@ -33,6 +33,48 @@ class WidgetTest {
     }
 
     @Test
+    fun launcherPreviewsAndPrivacy() {
+        val a = compose.activity
+        val ids =
+            listOf(R.xml.widget_today, R.xml.widget_week, R.xml.widget_quick, R.xml.widget_streak)
+        val images =
+            ids.map { id ->
+                a.resources.getXml(id).use { parser ->
+                    while (parser.next() == org.xmlpull.v1.XmlPullParser.START_DOCUMENT) continue
+                    assertEquals("appwidget-provider", parser.name)
+                    val ns = "http://schemas.android.com/apk/res/android"
+                    val layout = parser.getAttributeResourceValue(ns, "previewLayout", 0)
+                    val image = parser.getAttributeResourceValue(ns, "previewImage", 0)
+                    assertNotNull(a.getDrawable(image))
+                    compose.runOnIdle { assertNotNull(a.layoutInflater.inflate(layout, null)) }
+                    image
+                }
+            }
+        assertEquals(4, images.distinct().size)
+        val sample = Card("Longest streak", "18 days", "Read before bed", 2)
+        try {
+            a.preferences.edit().putBoolean("lock", true).apply()
+            compose.runOnIdle {
+                fun view() = a.renderWidget(sample).apply(a, FrameLayout(a))
+                assertEquals("18 days", view().findViewById<TextView>(R.id.summary).text.toString())
+                assertEquals(
+                    "Current best",
+                    view().findViewById<TextView>(R.id.detail).text.toString(),
+                )
+                a.preferences.edit().putString("widgetMode", "Full").apply()
+                assertEquals(
+                    sample.detail,
+                    view().findViewById<TextView>(R.id.detail).text.toString(),
+                )
+                a.preferences.edit().putString("widgetMode", "Private").apply()
+                assertEquals("Daymark", view().findViewById<TextView>(R.id.summary).text.toString())
+            }
+        } finally {
+            a.preferences.edit().remove("lock").remove("widgetMode").apply()
+        }
+    }
+
+    @Test
     fun summaries() {
         val h = Habit(name = "Walk", start = 10, times = "08:00,18:00")
         val data = History(listOf(h), listOf(Mark(h.id, 10, "08:00", "Done")), 10)
@@ -64,21 +106,32 @@ class WidgetTest {
             // them to manifest receivers. Exercise the receiver with the captured intent.
             val sent =
                 org.robolectric.Shadows.shadowOf(a.application).broadcastIntents.last {
-                    it.action == "Done"
+                    it.action == "widgetDone"
                 }
             assertEquals(Reminder::class.java.name, sent.component?.className)
             runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                a.preferences.edit().putBoolean("lock", true).apply()
+                Reminder().process(a, sent)
+                assertTrue(a.history().tasks(h.start).any { it.h.id == h.id && it.state == "Open" })
+                a.preferences.edit().putString("widgetMode", "Full").apply()
                 Reminder().process(a, sent)
                 assertTrue(a.history().tasks(h.start).any { it.h.id == h.id && it.state == "Done" })
             }
             compose.runOnIdle {
-                a.preferences.edit().putBoolean("lock", true).putBoolean("light", true).apply()
+                a.preferences
+                    .edit()
+                    .putString("widgetMode", "Summary")
+                    .putBoolean("light", true)
+                    .apply()
                 val locked = a.renderWidget(card).apply(a, FrameLayout(a))
-                assertEquals("Locked", locked.findViewById<TextView>(R.id.summary).text.toString())
+                assertEquals(
+                    "Habit pending",
+                    locked.findViewById<TextView>(R.id.summary).text.toString(),
+                )
                 assertEquals(View.GONE, locked.findViewById<View>(R.id.check).visibility)
             }
         } finally {
-            a.preferences.edit().remove("lock").remove("light").apply()
+            a.preferences.edit().remove("widgetMode").remove("lock").remove("light").apply()
             runBlocking {
                 a.database().store().apply {
                     clear(h.id)

@@ -4,12 +4,12 @@
     <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="wrap_content">
         <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="DAYMARK" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.08"/>
+            android:text="DAYMARK" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.01"/>
         <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+            android:layout_marginVertical="4dp" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
         <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
     </LinearLayout>
-    <TextView android:id="@+id/check" android:layout_width="60dp" android:layout_height="48dp"
-        android:visibility="gone" android:text="Done" android:textStyle="bold" android:gravity="center"/>
+    <ImageView android:id="@+id/check" android:layout_width="52dp" android:layout_height="52dp"
+        android:layout_marginStart="6dp" android:scaleType="fitCenter" android:visibility="gone"/>
 </LinearLayout>

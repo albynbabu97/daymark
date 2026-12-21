@@ -3,7 +3,7 @@ package dev.daymark
 import android.app.PendingIntent
 import android.appwidget.*
 import android.content.*
-import android.graphics.Color
+import android.graphics.*
 import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.*
@@ -36,6 +36,7 @@ internal data class Card(
     val detail: String,
     val destination: Int = 0,
     val check: Task? = null,
+    val levels: List<Int> = emptyList(),
 )
 
 internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
@@ -45,10 +46,10 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
         QuickWidget::class.java -> {
             val next =
                 tasks.filter { it.state == "Open" }.minByOrNull { it.slot.ifEmpty { "24:00" } }
-            if (next == null) Card("CHECK-IN", "Nothing pending", "View today")
+            if (next == null) Card("Check-in", "Nothing pending", "View today")
             else
                 Card(
-                    "CHECK-IN",
+                    "Check-in",
                     next.h.name,
                     next.slot.ifEmpty { "Any time" } + "  ·  " + next.h.kind,
                     check = next,
@@ -59,10 +60,10 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                 (habits.filterNot { it.archived }.map { it.name to streak(it).first.toLong() } +
                         counters.map { it.name to (today - it.since).coerceAtLeast(0) })
                     .maxByOrNull { it.second }
-            if (best == null) Card("STREAKS", "Start a streak", "Open Streaks", 2)
+            if (best == null) Card("Streaks", "Start a streak", "Open Streaks", 2)
             else
                 Card(
-                    "LONGEST STREAK",
+                    "Longest streak",
                     "${best.second} " + if (best.second == 1L) "day" else "days",
                     best.first,
                     2,
@@ -71,27 +72,107 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
         WeekWidget::class.java -> {
             val week = (today - 6..today).flatMap { tasks(it) }
             Card(
-                "LAST 7 DAYS",
+                "Last 7 days",
                 if (week.isEmpty()) "No activity" else "${week.percent()}% complete",
                 "${week.count { it.state=="Done" }} done  ·  ${week.count { it.state=="Missed" }} missed",
                 4,
+                levels = (today - 6..today).map { tasks(it).percent() },
             )
         }
         else ->
             Card(
-                "TODAY",
+                "Today",
                 if (tasks.isEmpty()) "No habits today" else "$done of ${tasks.size} done",
                 if (tasks.isEmpty()) "Tap to add a habit"
                 else
                     "${tasks.count { it.state=="Open" }} open  ·  ${tasks.count { it.state=="Missed" }} missed",
+                levels = listOf(tasks.percent()),
             )
     }
 }
 
+internal val Context.widgetMode: String
+    get() = if (!locked) "Full" else preferences.getString("widgetMode", "Summary") ?: "Summary"
+
+private fun Card.visible(mode: String): Card =
+    when {
+        mode == "Full" -> this
+        mode == "Private" -> Card(heading, "Daymark", "Open app", destination)
+        check != null -> Card(heading, "Habit pending", "Open to check in")
+        destination == 2 && heading == "Longest streak" -> copy(detail = "Current best")
+        else -> this
+    }
+
+private fun Card.graphic(accent: Int): Bitmap {
+    val bitmap = Bitmap.createBitmap(156, 156, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.scale(3f, 3f)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = 5f
+        }
+    when {
+        check != null -> {
+            canvas.drawCircle(26f, 26f, 24f, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(16f, 26f)
+                    lineTo(23f, 33f)
+                    lineTo(36f, 19f)
+                },
+                paint,
+            )
+        }
+        levels.size == 1 -> {
+            paint.style = Paint.Style.STROKE
+            paint.alpha = 48
+            canvas.drawCircle(26f, 26f, 23f, paint)
+            paint.alpha = 255
+            canvas.drawArc(3f, 3f, 49f, 49f, -90f, 3.6f * levels.first(), false, paint)
+        }
+        levels.size == 7 ->
+            levels.forEachIndexed { index, value ->
+                val x = 2.5f + index * 7.8f
+                paint.alpha = if (value == 0) 70 else 255
+                canvas.drawLine(x, 45f, x, 44f - 37f * value / 100f, paint)
+            }
+        else -> {
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(24f, 1f)
+                    cubicTo(43f, 17f, 55f, 43f, 30f, 50f)
+                    cubicTo(5f, 54f, 0f, 30f, 13f, 16f)
+                    lineTo(16f, 28f)
+                    quadTo(28f, 19f, 24f, 1f)
+                },
+                paint,
+            )
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+            canvas.drawOval(20f, 31f, 33f, 47f, paint)
+        }
+    }
+    return bitmap
+}
+
 internal fun Context.renderWidget(data: Card): RemoteViews {
-    val card = if (locked) Card("DAYMARK", "Locked", "Tap to unlock") else data
+    val card = data.visible(widgetMode)
     val light = preferences.getBoolean("light", false)
-    val accent = Color.parseColor(if (light) "#613697" else "#D2BBFF")
+    val accent =
+        Color.parseColor(
+            when (card.destination) {
+                2 -> if (light) "#A7470C" else "#FFAD70"
+                4 -> if (light) "#235F9B" else "#9BC9FF"
+                else ->
+                    if (card.levels.isNotEmpty()) {
+                        if (light) "#006747" else "#76E9C0"
+                    } else if (light) "#613697" else "#C9B5FF"
+            }
+        )
     val open =
         Intent(this, MainActivity::class.java)
             .putExtra("destination", card.destination)
@@ -117,9 +198,14 @@ internal fun Context.renderWidget(data: Card): RemoteViews {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )
-        setViewVisibility(R.id.check, if (card.check == null) View.GONE else View.VISIBLE)
-        setTextColor(R.id.check, Color.parseColor(if (light) "#006747" else "#64E7AE"))
-        setOnClickPendingIntent(R.id.check, card.check?.let { signal(it, "Done") })
+        val showGraphic =
+            card.check != null ||
+                card.levels.isNotEmpty() ||
+                (card.destination == 2 && card.value != "Daymark")
+        setViewVisibility(R.id.check, if (showGraphic) View.VISIBLE else View.GONE)
+        setImageViewBitmap(R.id.check, if (showGraphic) card.graphic(accent) else null)
+        setContentDescription(R.id.check, card.check?.let { "Mark ${it.h.name} done" })
+        setOnClickPendingIntent(R.id.check, card.check?.let { signal(it, "widgetDone") })
     }
 }
 

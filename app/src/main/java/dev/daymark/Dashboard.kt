@@ -35,24 +35,61 @@ fun Long.date(): LocalDate = LocalDate.ofEpochDay(this)
 
 fun Long.label(pattern: String) = date().format(DateTimeFormatter.ofPattern(pattern))
 
+// Broad, diffuse colour behind the scrollable content keeps the translucent
+// surfaces legible without taking a bitmap snapshot on every scroll frame.
+fun Modifier.daylight(light: Boolean) = drawBehind {
+    fun haze(x: Float, y: Float, r: Float, color: Color) {
+        drawRect(
+            Brush.radialGradient(
+                listOf(color, Color.Transparent),
+                Offset(size.width * x, size.height * y),
+                size.width * r,
+            )
+        )
+    }
+    haze(.94f, .14f, .95f, Color(if (light) 0x425D91EF else 0x463B397E))
+    haze(-.1f, .38f, .84f, Color(if (light) 0x3DFFA566 else 0x384E2A1D))
+    haze(.74f, 1f, .9f, Color(if (light) 0x383DCCAC else 0x352B685B))
+}
+
+@Composable
+fun Modifier.glass(tint: Color, shape: Shape = curve): Modifier {
+    val light = coal == Color.White
+    val rim =
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = if (light) .96f else .32f),
+                Color.White.copy(alpha = if (light) .48f else .045f),
+                tint.copy(alpha = .17f),
+            )
+        )
+    val frost =
+        if (light) listOf(Color(0xEFFFFFFF), Color(0x9FFFFFFF))
+        else listOf(Color(0xC52F2E37), Color(0xA311121A))
+    return clip(shape)
+        .background(Brush.linearGradient(frost))
+        .drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(tint.copy(alpha = if (light) .12f else .27f), Color.Transparent),
+                    Offset(size.width * .97f, 0f),
+                    size.maxDimension * .85f,
+                )
+            )
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = if (light) .27f else .042f), Color.Transparent),
+                    endY = size.height * .64f,
+                )
+            )
+        }
+        .border(1.dp, rim, shape)
+}
+
 @Composable
 fun Panel(tint: Color, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
-    val glow = if (coal == Color.White) .14f else .39f
     Column(
-        modifier
-            .clip(curve)
-            .background(coal)
-            .drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(tint.copy(alpha = glow), Color.Transparent),
-                        Offset(size.width * .88f, -size.height * .04f),
-                        size.maxDimension * .94f,
-                    )
-                )
-            }
-            .border(1.dp, tint.copy(alpha = .16f), curve)
-            .padding(17.dp),
+        modifier.glass(tint).padding(17.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
         content = body,
     )
@@ -136,9 +173,9 @@ fun Dashboard(
         )
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         Panel(orange, Modifier.weight(1.07f).fillMaxHeight()) {
-            Caption("ROUTINE", orange)
+            Caption("Routine", orange)
             AnimatedContent(tasks.size - done, label = "Remaining") {
-                Text("$it", fontSize = 54.sp, lineHeight = 58.sp, fontWeight = FontWeight.Light)
+                Text("$it", fontSize = 62.sp, lineHeight = 66.sp, fontWeight = FontWeight.Light)
             }
             Caption(if (day < history.today) "missed" else "remaining")
             Spacer(Modifier.weight(1f))
@@ -161,23 +198,29 @@ fun Dashboard(
                         contentColor = MaterialTheme.colorScheme.onTertiary,
                     ),
             ) {
-                Text("+  Habit")
+                Text("Add habit")
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Panel(lilac, Modifier.fillMaxWidth().weight(1f, false)) {
-                Caption("UP NEXT", lilac)
+                Caption("Up next", lilac)
                 Title(next?.slot ?: "—")
                 Text(next?.h?.name ?: "No more alerts", maxLines = 2, fontSize = 14.sp)
             }
             Panel(mint, Modifier.fillMaxWidth()) {
-                Caption("PROGRESS", mint)
+                Caption("Progress", mint)
                 Box(contentAlignment = Alignment.Center) {
                     val ring = mint
-                    Canvas(Modifier.size(90.dp).padding(5.dp)) {
+                    Canvas(Modifier.size(90.dp).padding(6.dp)) {
                         val stroke = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
                         drawCircle(ring.copy(alpha = .14f), style = stroke)
-                        drawArc(ring, -90f, 360f * fraction, false, style = stroke)
+                        drawArc(
+                            Brush.sweepGradient(listOf(ring, ring.copy(alpha = .68f), ring)),
+                            -90f,
+                            360f * fraction,
+                            false,
+                            style = stroke,
+                        )
                     }
                     Text("$done / ${tasks.size}", fontWeight = FontWeight.Bold)
                 }
@@ -197,7 +240,7 @@ fun Heat(history: History) {
         }
     val all = days.flatten()
     val empty = if (coal == Color.White) Color(0xFFE8DFDB) else Color(0xFF302925)
-    val heat = orange
+    val heat = if (coal == Color.White) Color(0xFFEA6226) else orange
     Panel(if (coal == Color.White) orange else Color(0xFF56301C), Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Title("Consistency")
@@ -222,7 +265,23 @@ fun Heat(history: History) {
                 )
             }
         }
-        Caption("Mon – Sun    /    Deeper color means more complete")
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Caption("Mon – Sun")
+            Spacer(Modifier.weight(1f))
+            Caption("Less")
+            for (i in 0..4) Box(
+                Modifier.size(10.dp)
+                    .background(
+                        if (i == 0) empty else heat.copy(alpha = i / 4f),
+                        RoundedCornerShape(3.dp),
+                    )
+            )
+            Caption("More")
+        }
     }
 }
 

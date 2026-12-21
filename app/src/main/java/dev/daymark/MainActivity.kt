@@ -16,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
@@ -86,7 +88,7 @@ class MainActivity : FragmentActivity() {
                         surface = Color.White,
                         primary = Color(0xFF6039A2),
                         secondary = Color(0xFF006747),
-                        tertiary = Color(0xFF9F4000),
+                        tertiary = Color(0xFFAB3F0B),
                         onSurfaceVariant = Color(0xFF514D5C),
                     )
                 else
@@ -160,18 +162,20 @@ class MainActivity : FragmentActivity() {
         val labels = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
         val icons =
             listOf(
-                Icons.Default.Home,
-                Icons.Default.List,
-                Icons.Default.Star,
-                Icons.Default.DateRange,
-                Icons.Default.Favorite,
-                Icons.Default.Settings,
+                R.drawable.nav_today,
+                R.drawable.nav_habits,
+                R.drawable.nav_streak,
+                R.drawable.nav_calendar,
+                R.drawable.nav_insights,
+                R.drawable.nav_settings,
             )
         BackHandler(selectedTab != 0 || day != today) {
             selectedTab = 0
             day = today
         }
-        Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier.fillMaxSize().daylight(light).safeDrawingPadding().padding(horizontal = 18.dp)
+        ) {
             key(selectedTab, widgetLaunch) {
                 Column(
                     Modifier.weight(1f)
@@ -181,7 +185,7 @@ class MainActivity : FragmentActivity() {
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Caption("D A Y M A R K     /     " + day.label("MMM d, yyyy"), orange)
+                            Caption(day.label("EEEE, MMMM d"), muted)
                             Text(
                                 if (selectedTab == 0)
                                     when (now.hour) {
@@ -190,12 +194,13 @@ class MainActivity : FragmentActivity() {
                                         else -> "Good evening"
                                     }
                                 else labels[selectedTab],
-                                fontSize = 29.sp,
+                                fontSize = 31.sp,
+                                fontWeight = FontWeight.Medium,
                                 letterSpacing = (-1).sp,
                             )
                         }
                         if (selectedTab == 0 || selectedTab == 1)
-                            IconButton(add, Modifier.background(coal, CircleShape)) {
+                            IconButton(add, Modifier.glass(lilac, CircleShape)) {
                                 Icon(Icons.Default.Add, "Add habit")
                             }
                     }
@@ -215,7 +220,7 @@ class MainActivity : FragmentActivity() {
                             else Week(day) { day = it }
                             val tasks = history.tasks(day)
                             if (selectedTab == 0) Dashboard(history, day, tasks, add, edit)
-                            Title(day.label("EEEE, MMM d"))
+                            Title(if (selectedTab == 0) "Schedule" else day.label("EEEE, MMM d"))
                             if (tasks.isEmpty())
                                 Caption("Nothing scheduled. Add a habit to get started.")
                             tasks.forEach { t ->
@@ -297,8 +302,8 @@ class MainActivity : FragmentActivity() {
             }
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .background(coal, CircleShape)
+                    .padding(vertical = 8.dp)
+                    .glass(lilac, CircleShape)
                     .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -314,7 +319,7 @@ class MainActivity : FragmentActivity() {
                         ),
                     ) {
                         Icon(
-                            icons[i],
+                            painterResource(icons[i]),
                             label,
                             tint =
                                 if (i == selectedTab) MaterialTheme.colorScheme.onPrimary else muted,
