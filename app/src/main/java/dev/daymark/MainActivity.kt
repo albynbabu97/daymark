@@ -7,6 +7,8 @@ import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -16,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -156,6 +159,8 @@ class MainActivity : FragmentActivity() {
             withContext(Dispatchers.IO) { refresh(this@MainActivity.history()) }
         }
 
+        val savedGlow = remember { Animatable(0f) }
+        var savedId by remember { mutableStateOf<String?>(null) }
         var editor by remember { mutableStateOf<Habit?>(null) }
         val add = { editor = Habit(name = "", start = day) }
         val edit: (Habit) -> Unit = { editor = it }
@@ -176,127 +181,152 @@ class MainActivity : FragmentActivity() {
         Column(
             Modifier.fillMaxSize().daylight(light).safeDrawingPadding().padding(horizontal = 18.dp)
         ) {
-            key(selectedTab, widgetLaunch) {
-                Column(
-                    Modifier.weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Caption(day.label("EEEE, MMMM d"), muted)
-                            Text(
-                                if (selectedTab == 0)
-                                    when (now.hour) {
-                                        in 0..11 -> "Good morning"
-                                        in 12..17 -> "Good afternoon"
-                                        else -> "Good evening"
-                                    }
-                                else labels[selectedTab],
-                                fontSize = 31.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = (-1).sp,
-                            )
-                        }
-                        if (selectedTab == 0 || selectedTab == 1)
-                            IconButton(add, Modifier.glass(lilac, CircleShape)) {
-                                Icon(Icons.Default.Add, "Add habit")
-                            }
-                    }
-                    when (selectedTab) {
-                        0,
-                        3 -> {
-                            if (selectedTab == 3 || day != today)
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    TextButton({ day -= 7 }) { Text("‹ Week") }
-                                    TextButton({ day = today }) { Text("Today") }
-                                    TextButton({ day += 7 }) { Text("Week ›") }
-                                }
-                            if (selectedTab == 3) Month(history, day) { day = it }
-                            else Week(day) { day = it }
-                            val tasks = history.tasks(day)
-                            if (selectedTab == 0) Dashboard(history, day, tasks, add, edit)
-                            Title(if (selectedTab == 0) "Schedule" else day.label("EEEE, MMM d"))
-                            if (tasks.isEmpty())
-                                Caption("Nothing scheduled. Add a habit to get started.")
-                            tasks.forEach { t ->
-                                Panel(
-                                    when (t.state) {
-                                        "Done" -> mint
-                                        "Missed" -> orange
-                                        else -> lilac
-                                    },
-                                    Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f).clickable { edit(t.h) }) {
-                                            Caption(
-                                                t.h.kind + "   /   " + t.slot.ifEmpty { "Any time" }
-                                            )
-                                            Title(t.h.name)
-                                            if (t.h.note.isNotBlank()) Text(t.h.note)
+            AnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    (fadeIn(tween(175, 35)) +
+                            slideInHorizontally(tween(210)) { direction * it / 18 })
+                        .togetherWith(
+                            fadeOut(tween(110)) +
+                                slideOutHorizontally(tween(130)) { -direction * it / 28 }
+                        )
+                },
+                label = "Tab",
+            ) { page ->
+                key(widgetLaunch) {
+                    Column(
+                        Modifier.fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Caption(day.label("EEEE, MMMM d"), muted)
+                                Text(
+                                    if (page == 0)
+                                        when (now.hour) {
+                                            in 0..11 -> "Good morning"
+                                            in 12..17 -> "Good afternoon"
+                                            else -> "Good evening"
                                         }
-                                        if (day <= today)
-                                            Checkbox(
-                                                t.state == "Done",
-                                                { checked ->
+                                    else labels[page],
+                                    fontSize = 31.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = (-1).sp,
+                                )
+                            }
+                            if (page == 0 || page == 1)
+                                IconButton(add, Modifier.glass(lilac, CircleShape)) {
+                                    Icon(Icons.Default.Add, "Add habit")
+                                }
+                        }
+                        when (page) {
+                            0,
+                            3 -> {
+                                if (page == 3 || day != today)
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        TextButton({ day -= 7 }) { Text("‹ Week") }
+                                        TextButton({ day = today }) { Text("Today") }
+                                        TextButton({ day += 7 }) { Text("Week ›") }
+                                    }
+                                if (page == 3) Month(history, day) { day = it }
+                                else Week(day) { day = it }
+                                val tasks = history.tasks(day)
+                                if (page == 0) Dashboard(history, day, tasks, add, edit)
+                                Title(if (page == 0) "Schedule" else day.label("EEEE, MMM d"))
+                                if (tasks.isEmpty())
+                                    Caption("Nothing scheduled. Add a habit to get started.")
+                                tasks.forEach { t ->
+                                    Panel(
+                                        when (t.state) {
+                                            "Done" -> mint
+                                            "Missed" -> orange
+                                            else -> lilac
+                                        },
+                                        Modifier.fillMaxWidth()
+                                            .animateContentSize(tween(185))
+                                            .savedPulse(t.h.id == savedId, savedGlow),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f).clickable { edit(t.h) }) {
+                                                Caption(
+                                                    t.h.kind +
+                                                        "   /   " +
+                                                        t.slot.ifEmpty { "Any time" }
+                                                )
+                                                Title(t.h.name)
+                                                if (t.h.note.isNotBlank()) Text(t.h.note)
+                                            }
+                                            if (day <= today)
+                                                Checkbox(
+                                                    t.state == "Done",
+                                                    { checked ->
+                                                        scope.launch {
+                                                            if (checked) dao.save(t.mark("Done"))
+                                                            else dao.remove(t.mark(""))
+                                                        }
+                                                    },
+                                                )
+                                        }
+                                        if (t.state != "Done" && day <= today)
+                                            TextButton(
+                                                {
                                                     scope.launch {
-                                                        if (checked) dao.save(t.mark("Done"))
-                                                        else dao.remove(t.mark(""))
+                                                        if (t.state == "Missed")
+                                                            dao.remove(t.mark(""))
+                                                        else dao.save(t.mark("Missed"))
                                                     }
                                                 },
-                                            )
+                                                enabled = day == today,
+                                            ) {
+                                                Text(
+                                                    if (t.state == "Open") "Mark missed"
+                                                    else if (day == today) "Missed • undo"
+                                                    else "Missed",
+                                                    color = orange,
+                                                )
+                                            }
                                     }
-                                    if (t.state != "Done" && day <= today)
-                                        TextButton(
-                                            {
-                                                scope.launch {
-                                                    if (t.state == "Missed") dao.remove(t.mark(""))
-                                                    else dao.save(t.mark("Missed"))
-                                                }
-                                            },
-                                            enabled = day == today,
+                                }
+                            }
+                            1 -> {
+                                Button(add) { Text("New habit") }
+                                habits
+                                    .sortedBy { it.archived }
+                                    .forEach { h ->
+                                        Panel(
+                                            if (h.archived) muted else lilac,
+                                            Modifier.fillMaxWidth()
+                                                .savedPulse(h.id == savedId, savedGlow)
+                                                .clickable { edit(h) },
                                         ) {
+                                            Caption(if (h.archived) "Archived" else h.kind)
+                                            Title(h.name)
                                             Text(
-                                                if (t.state == "Open") "Mark missed"
-                                                else if (day == today) "Missed • undo"
-                                                else "Missed",
-                                                color = orange,
+                                                if (h.rule == "Once") h.start.date().toString()
+                                                else "Every ${h.interval} ${h.rule.lowercase()}"
                                             )
+                                            Caption(h.times.ifEmpty { "Any time" })
                                         }
-                                }
-                            }
-                        }
-                        1 -> {
-                            Button(add) { Text("New habit") }
-                            habits
-                                .sortedBy { it.archived }
-                                .forEach { h ->
-                                    Panel(
-                                        if (h.archived) muted else lilac,
-                                        Modifier.fillMaxWidth().clickable { edit(h) },
-                                    ) {
-                                        Caption(if (h.archived) "Archived" else h.kind)
-                                        Title(h.name)
-                                        Text(
-                                            if (h.rule == "Once") h.start.date().toString()
-                                            else "Every ${h.interval} ${h.rule.lowercase()}"
-                                        )
-                                        Caption(h.times.ifEmpty { "Any time" })
                                     }
-                                }
-                        }
-                        2 -> Streaks(history, counters, dao)
-                        4 ->
-                            Insights(history) {
-                                day = it
-                                selectedTab = 3
                             }
-                        5 -> Settings(light, changeTheme)
+                            2 -> Streaks(history, counters, dao)
+                            4 ->
+                                Insights(history) {
+                                    day = it
+                                    selectedTab = 3
+                                }
+                            5 -> Settings(light, changeTheme)
+                        }
                     }
                 }
             }
@@ -308,21 +338,41 @@ class MainActivity : FragmentActivity() {
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 labels.forEachIndexed { i, label ->
+                    val active = i == selectedTab
+                    val fill by
+                        animateColorAsState(
+                            if (active) lilac else Color.Transparent,
+                            tween(185),
+                            label = "Tab background",
+                        )
+                    val ink by
+                        animateColorAsState(
+                            if (active) MaterialTheme.colorScheme.onPrimary else muted,
+                            tween(185),
+                            label = "Tab icon",
+                        )
+                    val iconScale by
+                        animateFloatAsState(
+                            if (active) 1.07f else .96f,
+                            tween(185),
+                            label = "Tab emphasis",
+                        )
                     IconButton(
                         {
                             selectedTab = i
                             if (i == 0) day = today
                         },
-                        Modifier.background(
-                            if (i == selectedTab) lilac else Color.Transparent,
-                            CircleShape,
-                        ),
+                        Modifier.background(fill, CircleShape),
                     ) {
                         Icon(
                             painterResource(icons[i]),
                             label,
-                            tint =
-                                if (i == selectedTab) MaterialTheme.colorScheme.onPrimary else muted,
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                            tint = ink,
                         )
                     }
                 }
@@ -334,7 +384,13 @@ class MainActivity : FragmentActivity() {
                 habits.any { it.id == h.id },
                 { editor = null },
                 { updated ->
-                    scope.launch { dao.save(updated) }
+                    scope.launch {
+                        dao.save(updated)
+                        savedId = updated.id
+                        savedGlow.snapTo(1f)
+                        savedGlow.animateTo(0f, tween(500))
+                        savedId = null
+                    }
                     if (updated.times.isNotEmpty() && Build.VERSION.SDK_INT >= 33)
                         permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     editor = null
@@ -352,3 +408,15 @@ class MainActivity : FragmentActivity() {
         }
     }
 }
+
+private fun Modifier.savedPulse(
+    active: Boolean,
+    amount: Animatable<Float, AnimationVector1D>,
+): Modifier =
+    if (!active) this
+    else
+        graphicsLayer {
+            scaleX = 1f - .035f * amount.value
+            scaleY = scaleX
+            alpha = 1f - .28f * amount.value
+        }

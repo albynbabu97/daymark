@@ -30,6 +30,25 @@ class StreakWidget : SummaryWidget()
 
 class WeekWidget : SummaryWidget()
 
+class RingWidget : SummaryWidget()
+
+class FlameWidget : SummaryWidget()
+
+class TickWidget : SummaryWidget()
+
+class ChartWidget : SummaryWidget()
+
+internal enum class Tile(val provider: Class<out SummaryWidget>, val layout: Int) {
+    TODAY(SummaryWidget::class.java, R.layout.summary),
+    STREAK(StreakWidget::class.java, R.layout.summary),
+    QUICK(QuickWidget::class.java, R.layout.summary),
+    WEEK(WeekWidget::class.java, R.layout.summary),
+    RING(RingWidget::class.java, R.layout.widget_ring),
+    FLAME(FlameWidget::class.java, R.layout.widget_flame),
+    TICK(TickWidget::class.java, R.layout.widget_tick),
+    CHART(ChartWidget::class.java, R.layout.widget_chart),
+}
+
 internal data class Card(
     val heading: String,
     val value: String,
@@ -37,12 +56,14 @@ internal data class Card(
     val destination: Int = 0,
     val check: Task? = null,
     val levels: List<Int> = emptyList(),
+    val metric: String = "—",
 )
 
 internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
     val tasks = tasks(today)
     val done = tasks.count { it.state == "Done" }
     return when (provider) {
+        TickWidget::class.java,
         QuickWidget::class.java -> {
             val next =
                 tasks.filter { it.state == "Open" }.minByOrNull { it.slot.ifEmpty { "24:00" } }
@@ -55,6 +76,7 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                     check = next,
                 )
         }
+        FlameWidget::class.java,
         StreakWidget::class.java -> {
             val best =
                 (habits.filterNot { it.archived }.map { it.name to streak(it).first.toLong() } +
@@ -67,8 +89,10 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                     "${best.second} " + if (best.second == 1L) "day" else "days",
                     best.first,
                     2,
+                    metric = best.second.toString(),
                 )
         }
+        ChartWidget::class.java,
         WeekWidget::class.java -> {
             val week = (today - 6..today).flatMap { tasks(it) }
             Card(
@@ -76,6 +100,7 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                 if (week.isEmpty()) "No activity" else "${week.percent()}% complete",
                 "${week.count { it.state=="Done" }} done  ·  ${week.count { it.state=="Missed" }} missed",
                 4,
+                metric = if (week.isEmpty()) "—" else "${week.percent()}%",
                 levels = (today - 6..today).map { tasks(it).percent() },
             )
         }
@@ -87,6 +112,7 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                 else
                     "${tasks.count { it.state=="Open" }} open  ·  ${tasks.count { it.state=="Missed" }} missed",
                 levels = listOf(tasks.percent()),
+                metric = if (tasks.isEmpty()) "—" else "${tasks.percent()}%",
             )
     }
 }
@@ -159,7 +185,7 @@ private fun Card.graphic(accent: Int): Bitmap {
     return bitmap
 }
 
-internal fun Context.renderWidget(data: Card): RemoteViews {
+internal fun Context.renderWidget(data: Card, tile: Tile = Tile.TODAY): RemoteViews {
     val card = data.visible(widgetMode)
     val light = preferences.getBoolean("light", false)
     val accent =
@@ -177,18 +203,47 @@ internal fun Context.renderWidget(data: Card): RemoteViews {
         Intent(this, MainActivity::class.java)
             .putExtra("destination", card.destination)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    return RemoteViews(packageName, R.layout.summary).apply {
+    val privateMode = widgetMode == "Private"
+    return RemoteViews(packageName, tile.layout).apply {
         setInt(
             R.id.widgetRoot,
             "setBackgroundResource",
             if (light) R.drawable.widget_light else R.drawable.widget_dark,
         )
-        setTextViewText(R.id.heading, card.heading)
-        setTextViewText(R.id.summary, card.value)
-        setTextViewText(R.id.detail, card.detail)
-        setTextColor(R.id.heading, accent)
+        val value =
+            when {
+                privateMode && tile.layout != R.layout.summary ->
+                    when (tile) {
+                        Tile.RING -> "Today"
+                        Tile.FLAME -> "Streak"
+                        Tile.CHART -> "Week"
+                        else -> "Open"
+                    }
+                tile == Tile.RING || tile == Tile.FLAME || tile == Tile.CHART -> card.metric
+                tile == Tile.TICK && card.check == null ->
+                    if (card.value == "Habit pending") "Pending" else "All clear"
+                else -> card.value
+            }
+        setTextViewText(R.id.summary, value)
         setTextColor(R.id.summary, if (light) Color.BLACK else Color.WHITE)
-        setTextColor(R.id.detail, Color.parseColor(if (light) "#514D5C" else "#D6D1DD"))
+        if (tile.layout == R.layout.summary || tile == Tile.CHART) {
+            setTextViewText(R.id.heading, card.heading)
+            setTextColor(R.id.heading, accent)
+        }
+        if (tile != Tile.RING) {
+            val detail =
+                when {
+                    privateMode -> "Open app"
+                    tile == Tile.FLAME ->
+                        if (card.metric == "1") "day"
+                        else if (card.metric == "—") "Start" else "days"
+                    tile == Tile.TICK -> card.check?.slot?.ifEmpty { "Any time" } ?: "Open app"
+                    else -> card.detail
+                }
+            setTextViewText(R.id.detail, detail)
+            setTextColor(R.id.detail, Color.parseColor(if (light) "#514D5C" else "#D6D1DD"))
+        }
+        setContentDescription(R.id.widgetRoot, "${card.heading}, ${card.value}, ${card.detail}")
         setOnClickPendingIntent(
             R.id.widgetRoot,
             PendingIntent.getActivity(
@@ -214,18 +269,12 @@ private val widgetMutex = Mutex()
 internal suspend fun Context.updateWidgets(h: History) =
     widgetMutex.withLock {
         val manager = AppWidgetManager.getInstance(this)
-        for (type in
-            listOf(
-                SummaryWidget::class.java,
-                QuickWidget::class.java,
-                WeekWidget::class.java,
-                StreakWidget::class.java,
-            )) {
-            val component = ComponentName(this, type)
+        for (tile in Tile.entries) {
+            val component = ComponentName(this, tile.provider)
             if (manager.getAppWidgetIds(component).isEmpty()) continue
             val counters =
-                if (type == StreakWidget::class.java) database().store().counters().first()
+                if (tile == Tile.STREAK || tile == Tile.FLAME) database().store().counters().first()
                 else emptyList()
-            manager.updateAppWidget(component, renderWidget(h.card(type, counters)))
+            manager.updateAppWidget(component, renderWidget(h.card(tile.provider, counters), tile))
         }
     }

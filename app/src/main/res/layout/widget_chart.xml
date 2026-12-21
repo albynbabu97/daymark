@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetRoot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_dark" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+    <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:gravity="center"
+        android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp"
+        android:textSize="15sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp"/>
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:gravity="center"
+        android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="17sp"
+        android:textSize="30sp" android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="1sp"/>
+    <ImageView android:id="@+id/check" android:layout_width="match_parent" android:layout_height="0dp"
+        android:scaleType="fitCenter" android:layout_weight="1"/>
+    <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:gravity="center"
+        android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp"
+        android:textSize="14sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp"/>
+</LinearLayout>

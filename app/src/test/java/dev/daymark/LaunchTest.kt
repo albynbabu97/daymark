@@ -6,11 +6,28 @@ import org.junit.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LaunchTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-mdpi")
+    fun smallScreenSheet() {
+        with(compose) {
+            onNodeWithContentDescription("Add habit").performClick()
+            mainClock.advanceTimeBy(500)
+            onNodeWithText("Start").performScrollTo().performClick()
+            onNodeWithText("Apply").assertExists()
+            onNodeWithText("Cancel").performClick()
+            onNodeWithText("Save habit").assertIsDisplayed()
+            onNodeWithContentDescription("Close").performClick()
+            onNodeWithText("New habit").assertDoesNotExist()
+        }
+    }
 
     @Test
     fun createAndComplete() {
@@ -18,10 +35,13 @@ class LaunchTest {
             onNodeWithText("Consistency").assertExists()
             onNodeWithContentDescription("Add habit").performClick()
             onNodeWithText("Name").performTextInput("Morning walk")
-            onNodeWithText("Save habit").performScrollTo().performClick()
-            waitUntil(10000) {
-                onAllNodesWithText("Morning walk").fetchSemanticsNodes().isNotEmpty()
-            }
+            // Let the bottom sheet and keyboard settle before the physical tap.
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            onNodeWithText("Save habit").assertIsDisplayed().assertIsEnabled().performClick()
+            waitForIdle()
+            onNodeWithText("New habit").assertDoesNotExist()
+            waitUntil(10000) { onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
             onNode(isToggleable()).performScrollTo().performClick()
             waitUntil(10000) {
                 onAllNodesWithText("100% complete").fetchSemanticsNodes().isNotEmpty()

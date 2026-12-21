@@ -27,7 +27,7 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
         var confirm by remember { mutableStateOf("") }
         Sheet("Manual streak", { editing = null }) {
             Field("Name", name) { name = it }
-            Field("Since • YYYY-MM-DD", since) { since = it }
+            DateControl("Since", since, Modifier.fillMaxWidth()) { since = it }
             val date = runCatching { LocalDate.parse(since).toEpochDay() }.getOrNull()
             Button(
                 {

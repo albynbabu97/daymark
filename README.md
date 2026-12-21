@@ -18,9 +18,18 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 
 ## Appearance and widgets
 
-Choose Dark (default) or Light in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
+Tab changes, habit saves and schedule controls use short transitions that follow the Android animator duration scale. Swipe a sheet down or use its close button to dismiss it. Choose Dark (default) or Light in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
 
-Long-press the Android home screen, choose Widgets and look for Daymark. Resize the widget to fit your launcher.
+Long-press the Android home screen, choose Widgets and look for Daymark. The original four 3×2 widgets remain available. Each has a compact companion with a separate picker preview. Sizes are width × height in launcher cells. Older Android versions and custom launchers may round the dimensions to their grids.
+
+| Compact widget | Size | Home screen action |
+| --- | --- | --- |
+| Today | 1×1 | View today's percentage in a progress ring. Tap to open Today. |
+| Streak | 1×2 | Check the longest active streak in days. Tap to open Streaks. |
+| Check-in | 2×1 | See the next item and time. Tap the check mark to complete it. |
+| Week | 2×2 | See seven daily bars and the weekly completion rate. Tap for Insights. |
+
+The larger widgets use bigger type. Text adapts to the space provided by the launcher.
 
 - **Today** shows completed, open and missed check-ins.
 - **Quick Check-in** shows the earliest unfinished timed item today, followed by untimed items. Tap the check mark to record it. To undo, open Today and clear the check mark.

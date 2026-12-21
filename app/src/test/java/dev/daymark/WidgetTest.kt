@@ -36,7 +36,16 @@ class WidgetTest {
     fun launcherPreviewsAndPrivacy() {
         val a = compose.activity
         val ids =
-            listOf(R.xml.widget_today, R.xml.widget_week, R.xml.widget_quick, R.xml.widget_streak)
+            listOf(
+                R.xml.widget_today,
+                R.xml.widget_week,
+                R.xml.widget_quick,
+                R.xml.widget_streak,
+                R.xml.widget_ring,
+                R.xml.widget_flame,
+                R.xml.widget_tick,
+                R.xml.widget_chart,
+            )
         val images =
             ids.map { id ->
                 a.resources.getXml(id).use { parser ->
@@ -50,7 +59,7 @@ class WidgetTest {
                     image
                 }
             }
-        assertEquals(4, images.distinct().size)
+        assertEquals(8, images.distinct().size)
         val sample = Card("Longest streak", "18 days", "Read before bed", 2)
         try {
             a.preferences.edit().putBoolean("lock", true).apply()
@@ -138,6 +147,50 @@ class WidgetTest {
                     remove(h)
                 }
             }
+        }
+    }
+
+    @Test
+    fun compactTilesRenderAndRespectPrivacy() {
+        val a = compose.activity
+        val habit = Habit(name = "Walk", start = 10, times = "11:15")
+        val h = History(listOf(habit), emptyList(), 10)
+        val counters = listOf(Counter(name = "Read", since = 2))
+        try {
+            compose.runOnIdle {
+                val expected =
+                    mapOf(
+                        Tile.RING to "0%",
+                        Tile.TICK to "Walk",
+                        Tile.FLAME to "8",
+                        Tile.CHART to "0%",
+                    )
+                for ((tile, value) in expected) {
+                    val card = h.card(tile.provider, counters)
+                    val root = FrameLayout(a)
+                    a.preferences.edit().putBoolean("lock", false).apply()
+                    val view = a.renderWidget(card, tile).apply(a, root)
+                    assertEquals(value, view.findViewById<TextView>(R.id.summary).text.toString())
+                    assertEquals(View.VISIBLE, view.findViewById<View>(R.id.check).visibility)
+                    a.preferences
+                        .edit()
+                        .putBoolean("lock", true)
+                        .putString("widgetMode", "Private")
+                        .apply()
+                    val hidden = a.renderWidget(card, tile).apply(a, root)
+                    assertNotEquals(
+                        value,
+                        hidden.findViewById<TextView>(R.id.summary).text.toString(),
+                    )
+                    assertEquals(View.GONE, hidden.findViewById<View>(R.id.check).visibility)
+                }
+                assertTrue(
+                    a.getDrawable(R.mipmap.daymark)
+                        is android.graphics.drawable.AdaptiveIconDrawable
+                )
+            }
+        } finally {
+            a.preferences.edit().remove("lock").remove("widgetMode").apply()
         }
     }
 }
