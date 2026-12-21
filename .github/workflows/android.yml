@@ -88,5 +88,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release-apk/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --generate-notes \
-            --title "Daymark $GITHUB_REF_NAME" \
-            --notes-start-tag "" 
+            --title "Daymark $GITHUB_REF_NAME"
