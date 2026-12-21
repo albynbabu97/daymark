@@ -18,6 +18,10 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 
 ## Appearance and widgets
 
+Enable biometric lock under Settings → Privacy. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
+
+![Daymark lock screen in dark and light modes](docs/lock-screen.png)
+
 Tab changes, habit saves and schedule controls use short transitions that follow the Android animator duration scale. Swipe a sheet down or use its close button to dismiss it. Choose Dark (default) or Light in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
 
 Long-press the Android home screen, choose Widgets and look for Daymark. The original four 3×2 widgets remain available. Each has a compact companion with a separate picker preview. Sizes are width × height in launcher cells. Older Android versions and custom launchers may round the dimensions to their grids.

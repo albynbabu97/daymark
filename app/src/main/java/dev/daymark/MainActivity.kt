@@ -38,14 +38,26 @@ class MainActivity : FragmentActivity() {
 
     fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    fun authenticate(success: () -> Unit) {
+    fun authenticate(
+        error: (String) -> Unit = { if (it.isNotEmpty()) toast(it) },
+        success: () -> Unit,
+    ) {
         if (BiometricManager.from(this).canAuthenticate() != BiometricManager.BIOMETRIC_SUCCESS) {
-            toast("Enroll a biometric in Android Settings first")
+            error("Check biometric access in Android Settings, then try again.")
             return
         }
         BiometricPrompt(
                 this,
                 object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationError(code: Int, message: CharSequence) {
+                        when (code) {
+                            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                            BiometricPrompt.ERROR_USER_CANCELED,
+                            BiometricPrompt.ERROR_CANCELED -> error("")
+                            else -> error(message.toString())
+                        }
+                    }
+
                     override fun onAuthenticationSucceeded(
                         result: BiometricPrompt.AuthenticationResult
                     ) = success()
@@ -115,10 +127,7 @@ class MainActivity : FragmentActivity() {
                             preferences.edit().putBoolean("light", value).apply()
                             light = value
                         }
-                    else
-                        Box(contentAlignment = Alignment.Center) {
-                            Button({ authenticate { access = true } }) { Text("Unlock Daymark") }
-                        }
+                    else LockScreen(light) { report -> authenticate(report) { access = true } }
                 }
             }
         }
