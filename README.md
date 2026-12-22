@@ -20,7 +20,9 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 
 ## Share a streak
 
-Open Streaks and tap **Share streak** on a habit or manual streak with at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
+![Compact Streaks in both themes](docs/streaks.png)
+
+Open Streaks and tap the share icon on a habit or manual streak with at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
 
 ![Sample light post and dark story](docs/awards.png)
 

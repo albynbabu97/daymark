@@ -59,74 +59,123 @@ fun FloatingTabs(labels: List<String>, icons: List<Int>, current: Int, select: (
     val surface = coal
     val accent = lilac
     val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
-    Row(
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .heightIn(min = 80.dp)
-            .drawBehind {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+        val diameter = minOf(56.dp, maxWidth / labels.size - 2.dp)
+        val centerY = 29.dp
+        val font =
+            with(androidx.compose.ui.platform.LocalDensity.current) {
+                minOf(10.sp.toDp(), diameter * .18f).toSp()
+            }
+        Row(
+            Modifier.fillMaxWidth().height(78.dp).drawBehind {
                 val step = size.width / labels.size
-                val center =
-                    Offset(
-                        step *
-                            (if (layoutDirection == LayoutDirection.Ltr) position + .5f
-                            else labels.size - position - .5f),
-                        21.dp.toPx(),
-                    )
-                val radius = minOf(25.dp.toPx(), step * .46f)
-                val outline =
+                val x =
+                    step *
+                        (if (layoutDirection == LayoutDirection.Ltr) position + .5f
+                        else labels.size - position - .5f)
+                val center = Offset(x, centerY.toPx())
+                val r = diameter.toPx() / 2 + 3.dp.toPx()
+                val top = center.y - 4.dp.toPx()
+                val bottom = center.y + r
+                val corner = 20.dp.toPx()
+                val w = size.width
+                val h = size.height
+                // Join horizontal shoulders to the circular cradle with matching tangents.
+                val span = r * 1.38f
+                val left = (x - span).coerceAtLeast(0f)
+                val right = (w - x - span).coerceAtLeast(0f)
+                val lc = minOf(corner, left)
+                val rc = minOf(corner, right)
+                val bar =
                     Path().apply {
-                        addRoundRect(
-                            RoundRect(
-                                Rect(0f, 17.dp.toPx(), size.width, size.height),
-                                CornerRadius(23.dp.toPx()),
+                        moveTo(0f, h - corner)
+                        if (left > 0) {
+                            lineTo(0f, top + lc)
+                            quadraticTo(0f, top, lc, top)
+                            lineTo(left, top)
+                            cubicTo(x - r, top, x - r, center.y, x - r * .88f, center.y + r * .48f)
+                            cubicTo(
+                                x - r * .7f,
+                                center.y + r * .86f,
+                                x - r * .36f,
+                                bottom,
+                                x,
+                                bottom,
                             )
-                        )
+                        } else {
+                            lineTo(0f, center.y + r * .85f)
+                            cubicTo(0f, center.y + r * .39f, x - r * .76f, bottom, x, bottom)
+                        }
+                        if (right > 0) {
+                            cubicTo(
+                                x + r * .36f,
+                                bottom,
+                                x + r * .7f,
+                                center.y + r * .86f,
+                                x + r * .88f,
+                                center.y + r * .48f,
+                            )
+                            cubicTo(x + r, center.y, x + r, top, x + span, top)
+                            lineTo(w - rc, top)
+                            quadraticTo(w, top, w, top + rc)
+                        } else {
+                            cubicTo(
+                                x + r * .76f,
+                                bottom,
+                                w,
+                                center.y + r * .39f,
+                                w,
+                                center.y + r * .85f,
+                            )
+                        }
+                        lineTo(w, h - corner)
+                        quadraticTo(w, h, w - corner, h)
+                        lineTo(corner, h)
+                        quadraticTo(0f, h, 0f, h - corner)
+                        close()
                     }
-                val cut = Path().apply { addOval(Rect(center, radius)) }
-                val bar = Path.combine(PathOperation.Difference, outline, cut)
                 drawPath(bar, surface)
                 drawPath(
                     bar,
-                    accent.copy(alpha = .18f),
+                    accent.copy(alpha = .16f),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
                 )
-                drawCircle(accent, radius - 4.dp.toPx(), center)
-            },
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        labels.forEachIndexed { i, label ->
-            val active = i == current
-            val lift by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "Tab lift")
-            Column(
-                Modifier.weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { select(i) }
-                    .heightIn(min = 80.dp)
-                    .padding(bottom = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                Box(Modifier.height(52.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        painterResource(icons[i]),
-                        label,
-                        Modifier.size(21.dp).graphicsLayer {
-                            translationY = (11 - 17 * lift).dp.toPx()
-                        },
-                        tint =
-                            if (kotlin.math.abs(position - i) < .31f)
-                                MaterialTheme.colorScheme.onPrimary
-                            else muted,
-                    )
+                drawCircle(accent, diameter.toPx() / 2, center)
+            }
+        ) {
+            labels.forEachIndexed { i, label ->
+                val active = i == current
+                val lift = (1f - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
+                val ink = if (lift > .5f) MaterialTheme.colorScheme.onPrimary else muted
+                Box(
+                    Modifier.weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .semantics { selected = active }
+                        .clickable { select(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        Modifier.offset(y = centerY + 20.dp * (1 - lift) - 39.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            painterResource(icons[i]),
+                            label,
+                            Modifier.size(minOf(20.dp, diameter * .36f)),
+                            tint = ink,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            label,
+                            maxLines = 1,
+                            fontSize = font,
+                            lineHeight = font * 1.15f,
+                            color = ink,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    }
                 }
-                Text(
-                    label,
-                    maxLines = 1,
-                    fontSize = 10.sp,
-                    lineHeight = 17.sp,
-                    color = if (active) accent else muted,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                )
             }
         }
     }

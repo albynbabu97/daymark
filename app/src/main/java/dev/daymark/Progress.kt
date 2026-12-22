@@ -4,6 +4,9 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,9 +16,49 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+
+@Composable
+private fun StreakRow(
+    name: String,
+    days: Long,
+    best: Long,
+    since: Long? = null,
+    manage: (() -> Unit)? = null,
+    share: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .glass(lilac, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Caption("$days ${if(days==1L)"day" else "days"}  ·  Best $best")
+            if (since != null) Caption("Since " + since.label("MMM d, yyyy"))
+        }
+        if (manage != null)
+            IconButton(manage) {
+                Icon(Icons.Default.Edit, "Manage $name", Modifier.size(20.dp), tint = lilac)
+            }
+        if (days > 0)
+            FilledTonalIconButton(share) {
+                Icon(Icons.Default.Share, "Share streak for $name", Modifier.size(19.dp))
+            }
+    }
+}
 
 @Composable
 fun Streaks(history: History, counters: List<Counter>, dao: Store) {
@@ -26,13 +69,8 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
     Button({ editing = Counter(name = "", since = history.today) }) { Text("Start manual streak") }
     counters.forEach { c ->
         val days = history.today - c.since
-        Panel(orange, Modifier.fillMaxWidth()) {
-            Caption("MANUAL   /   Since ${c.since.date()}")
-            Title(c.name)
-            Text("$days ${if(days==1L)"day" else "days"}   ·   Best ${maxOf(days,c.best)}")
-            if (days > 0)
-                FilledTonalButton({ award = Award(c.name, days) }) { Text("Share streak") }
-            OutlinedButton({ editing = c }) { Text("Manage") }
+        StreakRow(c.name, days, maxOf(days, c.best), c.since, { editing = c }) {
+            award = Award(c.name, days)
         }
     }
     editing?.let { c ->
@@ -81,13 +119,8 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
         .filter { !it.archived }
         .forEach { h ->
             val (current, best) = remember(history, h) { history.streak(h) }
-            Panel(mint, Modifier.fillMaxWidth()) {
-                Title(h.name)
-                Text("$current ${if(current==1)"day" else "days"}   ·   Best $best")
-                if (current > 0)
-                    FilledTonalButton({ award = Award(h.name, current.toLong()) }) {
-                        Text("Share streak")
-                    }
+            StreakRow(h.name, current.toLong(), best.toLong()) {
+                award = Award(h.name, current.toLong())
             }
         }
 }

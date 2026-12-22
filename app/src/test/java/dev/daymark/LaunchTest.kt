@@ -48,6 +48,11 @@ class LaunchTest {
             }
             onNodeWithContentDescription("Streaks").performClick()
             onNodeWithText("Morning walk").assertExists()
+            onNodeWithContentDescription("Streaks").assertIsSelected()
+            onNodeWithContentDescription("Share streak for Morning walk")
+                .performScrollTo()
+                .performClick()
+            onNodeWithText("Share image").assertExists()
         }
     }
 }
