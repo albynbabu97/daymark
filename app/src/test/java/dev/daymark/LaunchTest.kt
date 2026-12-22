@@ -16,7 +16,7 @@ class LaunchTest {
 
     @Test
     @Config(qualifiers = "w320dp-h480dp-mdpi")
-    fun selectedTabKeepsAccessibleNameWithoutVisibleLabel() {
+    fun allTabsKeepLabelsWhenSelected() {
         with(compose) {
             val tabs = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
             for (active in listOf("Settings", "Streaks", "Today")) {
@@ -24,8 +24,9 @@ class LaunchTest {
                 waitForIdle()
                 for (name in tabs) {
                     val tab = onNodeWithContentDescription(name).assertIsDisplayed()
-                    if (active == name) tab.assertIsSelected().assert(hasText(name).not())
-                    else tab.assertIsNotSelected().assert(hasText(name))
+                    tab.assert(hasText(name))
+                    if (active == name) tab.assertIsSelected()
+                    else tab.assertIsNotSelected()
                 }
             }
         }

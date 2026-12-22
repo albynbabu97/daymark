@@ -128,7 +128,17 @@ fun FloatingTabs(labels: List<String>, icons: List<Int>, current: Int, select: (
                         .clickable(role = Role.Tab) { select(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (!active)
+                    if (active) {
+                        Text(
+                            label,
+                            Modifier.offset(y = 23.dp),
+                            maxLines = 1,
+                            fontSize = font,
+                            lineHeight = font * 1.15f,
+                            color = accent,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    } else
                         Column(
                             Modifier.offset(y = 12.dp).graphicsLayer {
                                 alpha = kotlin.math.abs(position - i).coerceIn(0f, 1f)

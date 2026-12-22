@@ -212,7 +212,12 @@ class Backups(private val a: MainActivity) {
 }
 
 @Composable
-fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
+fun MainActivity.Settings(
+    light: Boolean,
+    changeTheme: (Boolean) -> Unit,
+    history: History,
+    now: LocalDateTime,
+) {
     Panel(orange, Modifier.fillMaxWidth()) {
         Title("Appearance")
         Caption("Theme for Daymark and home widgets")
@@ -220,6 +225,7 @@ fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
             changeTheme(it == "Light")
         }
     }
+    ReminderSettings(history, now)
     var lock by remember { mutableStateOf(locked) }
     var restore by remember { mutableStateOf("") }
     Panel(lilac, Modifier.fillMaxWidth()) {

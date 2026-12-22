@@ -462,7 +462,7 @@ class MainActivity : FragmentActivity() {
                                     day = it
                                     selectedTab = 3
                                 }
-                            5 -> Settings(light, changeTheme)
+                            5 -> Settings(light, changeTheme, history, now)
                         }
                     }
                 }
@@ -479,7 +479,12 @@ class MainActivity : FragmentActivity() {
                 { editor = null },
                 { updated ->
                     scope.launch {
-                        dao.save(updated)
+                        // Saving and registering alarms must finish even if the lock screen
+                        // replaces Home.
+                        withContext(NonCancellable + Dispatchers.IO) {
+                            dao.save(updated)
+                            applicationContext.scheduleAlerts(applicationContext.history())
+                        }
                         savedId = updated.id
                         savedGlow.snapTo(1f)
                         savedGlow.animateTo(0f, tween(500))

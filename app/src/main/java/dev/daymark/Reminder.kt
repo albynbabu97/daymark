@@ -35,10 +35,8 @@ suspend fun Context.history(): History {
     return History(dao.habits().first(), dao.marks().first(), LocalDate.now().toEpochDay())
 }
 
-suspend fun Context.refresh(h: History) {
-    updateWidgets(h)
-    val alarms = getSystemService(AlarmManager::class.java)
-    val now = ZonedDateTime.now()
+internal fun History.upcoming(now: ZonedDateTime = ZonedDateTime.now()) = sequence {
+    val h = this@upcoming
     for (habit in h.habits.filter { !it.archived && it.times.isNotEmpty() }) {
         for (slot in habit.slots()) {
             val first = maxOf(h.today, habit.start)
@@ -48,16 +46,37 @@ suspend fun Context.refresh(h: History) {
                 if (at <= now) continue
                 val task = h.tasks(day, listOf(habit)).first { it.slot == slot }
                 if (task.state != "Open") continue
-                alarms.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    at.toInstant().toEpochMilli(),
-                    signal(task, "ring"),
-                )
+                yield(task to at)
                 break
             }
         }
     }
 }
+
+internal fun Context.scheduleAlerts(h: History) {
+    val alarms = getSystemService(AlarmManager::class.java)
+    for ((task, at) in h.upcoming()) alarms.scheduleReminder(
+        at.toInstant().toEpochMilli(),
+        signal(task, "ring"),
+    )
+}
+
+suspend fun Context.refresh(h: History) {
+    scheduleAlerts(h)
+    // Retire displayed alerts as soon as the user checks in, edits or archives the habit.
+    val manager = getSystemService(NotificationManager::class.java)
+    val open =
+        h.tasks(h.today)
+            .filter { it.state == "Open" && !it.h.archived }
+            .map { it.notificationKey() }
+            .toSet()
+    manager.activeNotifications
+        .filter { it.id == 1 && it.tag != null && it.tag !in open }
+        .forEach { manager.cancel(it.tag, it.id) }
+    updateWidgets(h)
+}
+
+private fun Task.notificationKey() = "${h.id}/$slot/$day"
 
 class Reminder : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
@@ -90,12 +109,9 @@ class Reminder : BroadcastReceiver() {
 
     private suspend fun handle(c: Context, t: Task, action: String?) {
         val manager = c.getSystemService(NotificationManager::class.java)
-        val key = "${t.h.id}/${t.slot}/${t.day}"
+        val key = t.notificationKey()
         manager.cancel(key, 1)
         if (action == "ring" || action == "later") {
-            manager.createNotificationChannel(
-                NotificationChannel("due", "Reminders", NotificationManager.IMPORTANCE_HIGH)
-            )
             val n =
                 NotificationCompat.Builder(c, "due")
                     .setSmallIcon(R.drawable.logo)
@@ -113,18 +129,14 @@ class Reminder : BroadcastReceiver() {
                     label,
                     c.signal(t, label),
                 )
-            if (manager.areNotificationsEnabled()) manager.notify(key, 1, n.build())
+            if (manager.canRemind()) manager.notify(key, 1, n.build())
         } else if (action == "widgetDone") {
             if (c.widgetMode == "Full") c.database().store().save(t.mark("Done"))
         } else if (!c.locked) {
             when (action) {
                 "10 min" ->
                     c.getSystemService(AlarmManager::class.java)
-                        .setAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            System.currentTimeMillis() + 600000,
-                            c.signal(t, "later"),
-                        )
+                        .scheduleReminder(System.currentTimeMillis() + 600000, c.signal(t, "later"))
                 "Done",
                 "Missed" -> c.database().store().save(t.mark(action))
             }
