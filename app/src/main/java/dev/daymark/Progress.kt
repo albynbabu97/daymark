@@ -1,14 +1,26 @@
 package dev.daymark
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 @Composable
 fun Streaks(history: History, counters: List<Counter>, dao: Store) {
+    var award by remember { mutableStateOf<Award?>(null) }
+    award?.let { AwardSheet(it) { award = null } }
     var editing by remember { mutableStateOf<Counter?>(null) }
     val scope = rememberCoroutineScope()
     Button({ editing = Counter(name = "", since = history.today) }) { Text("Start manual streak") }
@@ -17,7 +29,9 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
         Panel(orange, Modifier.fillMaxWidth()) {
             Caption("MANUAL   /   Since ${c.since.date()}")
             Title(c.name)
-            Text("$days days   ·   Best ${maxOf(days,c.best)}")
+            Text("$days ${if(days==1L)"day" else "days"}   ·   Best ${maxOf(days,c.best)}")
+            if (days > 0)
+                FilledTonalButton({ award = Award(c.name, days) }) { Text("Share streak") }
             TextButton({ editing = c }) { Text("Manage") }
         }
     }
@@ -69,7 +83,11 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
             val (current, best) = remember(history, h) { history.streak(h) }
             Panel(mint, Modifier.fillMaxWidth()) {
                 Title(h.name)
-                Text("$current days   ·   Best $best")
+                Text("$current ${if(current==1)"day" else "days"}   ·   Best $best")
+                if (current > 0)
+                    FilledTonalButton({ award = Award(h.name, current.toLong()) }) {
+                        Text("Share streak")
+                    }
             }
         }
 }
@@ -83,19 +101,108 @@ fun Insights(history: History, open: (Long) -> Unit) {
             (history.today - range.toLong() + 1..history.today).flatMap { history.tasks(it) }
         }
     val missed = tasks.filter { it.state == "Missed" }
-    Panel(mint, Modifier.fillMaxWidth()) {
-        Caption("LAST $range DAYS", mint)
-        Title("${tasks.percent()}% adherence")
-        Text(
+    val blue = lilac
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(range) {
+        reveal.snapTo(0f)
+        reveal.animateTo(1f, tween(650))
+    }
+    Panel(blue, Modifier.fillMaxWidth()) {
+        Title("Adherence · $range days")
+        Box(Modifier.fillMaxWidth().height(156.dp), contentAlignment = Alignment.BottomCenter) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = minOf(size.height, size.width / 2)
+                val thickness = r * .29f
+                val origin =
+                    Offset(size.width / 2 - r + thickness / 2, size.height - r + thickness / 2)
+                val bounds = Size(2 * r - thickness, 2 * r - thickness)
+                val sweep = tasks.percent() * 1.8f * reveal.value
+                for (i in 0..2) {
+                    val start = i * 60f
+                    val style = Stroke(width = thickness)
+                    drawArc(
+                        blue.copy(alpha = .14f),
+                        180 + start,
+                        58f,
+                        false,
+                        origin,
+                        bounds,
+                        style = style,
+                    )
+                    drawArc(
+                        blue,
+                        180 + start,
+                        (sweep - start).coerceIn(0f, 58f),
+                        false,
+                        origin,
+                        bounds,
+                        style = style,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${tasks.percent()}%", fontSize = 36.sp, letterSpacing = (-1.4).sp)
+                Caption("Completed")
+            }
+        }
+        Caption(
             "${tasks.count { it.state=="Done" }} done   /   ${tasks.size} scheduled   /   ${missed.size} missed"
         )
-        tasks
-            .groupBy { it.h }
-            .forEach { (habit, group) ->
-                Caption("${habit.name}   ·   ${group.percent()}%", mint)
-                LinearProgressIndicator(progress = { group.percent() / 100f }, color = mint)
-            }
     }
+    Panel(blue, Modifier.fillMaxWidth()) {
+        Title("Last seven days")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (d in history.today - 6..history.today) {
+                val pct = history.tasks(d).percent()
+                Column(
+                    Modifier.weight(1f).clickable { open(d) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(115.dp)
+                            .clip(CircleShape)
+                            .background(blue.copy(alpha = .05f))
+                            .drawBehind {
+                                val step = 7.dp.toPx()
+                                var y = 0f
+                                while (y < size.height + size.width) {
+                                    drawLine(
+                                        blue.copy(alpha = .22f),
+                                        Offset(0f, y),
+                                        Offset(size.width, y - size.width),
+                                        3.dp.toPx(),
+                                    )
+                                    y += step
+                                }
+                            },
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .fillMaxHeight(pct / 100f * reveal.value)
+                                .background(blue, CircleShape)
+                        )
+                    }
+                    Caption(d.label("EEE").take(2))
+                }
+            }
+        }
+    }
+    if (tasks.isNotEmpty())
+        Panel(blue, Modifier.fillMaxWidth()) {
+            Title("By habit")
+            tasks
+                .groupBy { it.h }
+                .forEach { (habit, group) ->
+                    Caption("${habit.name}   ·   ${group.percent()}%", mint)
+                    LinearProgressIndicator(
+                        progress = { group.percent() / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = blue,
+                    )
+                }
+        }
     Heat(history)
     Title("Missed check-ins")
     if (missed.isEmpty()) Caption("No misses in this period.")

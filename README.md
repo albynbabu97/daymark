@@ -2,6 +2,8 @@
 
 Offline-first habits and reminders for Android 8 and up. Kotlin, Material 3, Compose and Room. No server is required.
 
+![Today, Insights and Calendar with sample check-ins](docs/daymark.png)
+
 ## Install and update
 
 Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Choose a stable version, download the Daymark APK, open it and allow installations from that browser or file manager when Android asks. You can turn this permission off after installation. For upgrades, install the newer stable APK over the existing one. Keep the same signing key and package ID (`dev.daymark`). Back up before updating. Uninstalling erases local data.
@@ -16,19 +18,26 @@ Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Cho
 - Insights compares completed check-ins with all scheduled opportunities through today, including pending items. The heatmap covers the current week and 15 prior weeks. Tap a missed date in Insights to review it.
 - Add the Daymark widget from the launcher. Biometric lock hides notification details and guards the UI after leaving. It requires enrolled biometrics. Keep your enrollment available. The lock does not encrypt the database or exports.
 
+## Share a streak
+
+Open Streaks and tap **Share streak** on a habit or manual streak with at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
+
+![Sample light post and dark story](docs/awards.png)
+
 ## Appearance and widgets
 
 Enable biometric lock under Settings → Privacy. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)
 
-Tab changes, habit saves and schedule controls use short transitions that follow the Android animator duration scale. Swipe a sheet down or use its close button to dismiss it. Choose Dark (default) or Light in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
+Tab changes, habit saves and schedule controls use short transitions that follow the Android animator duration scale. Swipe a sheet down or use its close button to dismiss it. Choose Light (default) or Dark in Settings → Appearance. The choice is saved on the device and applies to the app and widgets.
 
 Long-press the Android home screen, choose Widgets and look for Daymark. The original four 3×2 widgets remain available. Each has a compact companion with a separate picker preview. Sizes are width × height in launcher cells. Older Android versions and custom launchers may round the dimensions to their grids.
 
 | Compact widget | Size | Home screen action |
 | --- | --- | --- |
 | Today | 1×1 | View today's percentage in a progress ring. Tap to open Today. |
+| Streak fire | 1×1 | Shows the longest current streak across active habits and manual streaks. Tap the flame to open Streaks. Private mode hides the number. |
 | Streak | 1×2 | Check the longest active streak in days. Tap to open Streaks. |
 | Check-in | 2×1 | See the next item and time. Tap the check mark to complete it. |
 | Week | 2×2 | See seven daily bars and the weekly completion rate. Tap for Insights. |

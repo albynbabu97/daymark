@@ -21,14 +21,14 @@ class WidgetTest {
     fun switchAndRestore() {
         with(compose) {
             onNodeWithContentDescription("Settings").performClick()
-            onNodeWithText("Dark").assertIsSelected()
-            onNodeWithText("Light").performClick()
-            onNodeWithText("Light").assertIsSelected()
-            activityRule.scenario.recreate()
-            onNodeWithContentDescription("Settings").performClick()
             onNodeWithText("Light").assertIsSelected()
             onNodeWithText("Dark").performClick()
             onNodeWithText("Dark").assertIsSelected()
+            activityRule.scenario.recreate()
+            onNodeWithContentDescription("Settings").performClick()
+            onNodeWithText("Dark").assertIsSelected()
+            onNodeWithText("Light").performClick()
+            onNodeWithText("Light").assertIsSelected()
         }
     }
 
@@ -43,6 +43,7 @@ class WidgetTest {
                 R.xml.widget_streak,
                 R.xml.widget_ring,
                 R.xml.widget_flame,
+                R.xml.widget_fire,
                 R.xml.widget_tick,
                 R.xml.widget_chart,
             )
@@ -59,7 +60,7 @@ class WidgetTest {
                     image
                 }
             }
-        assertEquals(8, images.distinct().size)
+        assertEquals(9, images.distinct().size)
         val sample = Card("Longest streak", "18 days", "Read before bed", 2)
         try {
             a.preferences.edit().putBoolean("lock", true).apply()

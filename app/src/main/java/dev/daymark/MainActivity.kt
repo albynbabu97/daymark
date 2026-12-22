@@ -89,7 +89,7 @@ class MainActivity : FragmentActivity() {
         if (locked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
         setContent {
-            var light by remember { mutableStateOf(preferences.getBoolean("light", false)) }
+            var light by remember { mutableStateOf(preferences.getBoolean("light", true)) }
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = light
@@ -99,21 +99,30 @@ class MainActivity : FragmentActivity() {
             val palette =
                 if (light)
                     lightColorScheme(
-                        background = Color(0xFFF6F5FA),
+                        background = Color(0xFFEAF3F5),
                         surface = Color.White,
-                        primary = Color(0xFF6039A2),
-                        secondary = Color(0xFF006747),
-                        tertiary = Color(0xFFAB3F0B),
-                        onSurfaceVariant = Color(0xFF514D5C),
+                        primaryContainer = Color(0xFFD8EAF5),
+                        secondaryContainer = Color(0xFFD8EAF5),
+                        onSecondaryContainer = Color(0xFF14384F),
+                        onSurface = Color(0xFF122632),
+                        onBackground = Color(0xFF122632),
+                        primary = Color(0xFF286891),
+                        secondary = Color(0xFF137465),
+                        tertiary = Color(0xFFAD4C19),
+                        onSurfaceVariant = Color(0xFF506572),
                     )
                 else
                     darkColorScheme(
-                        background = Color.Black,
-                        surface = Color(0xFF151519),
-                        primary = Color(0xFFC3AAFF),
-                        secondary = Color(0xFF64E7AE),
-                        tertiary = Color(0xFFFFA064),
-                        onSurfaceVariant = Color(0xFFB6B3BE),
+                        background = Color(0xFF081720),
+                        primaryContainer = Color(0xFF214861),
+                        onPrimary = Color(0xFF08273D),
+                        secondaryContainer = Color(0xFF214861),
+                        onSecondaryContainer = Color.White,
+                        surface = Color(0xFF132E40),
+                        primary = Color(0xFF91CFF5),
+                        secondary = Color(0xFF70DFCE),
+                        tertiary = Color(0xFFFFA874),
+                        onSurfaceVariant = Color(0xFFBBD1DC),
                         onBackground = Color.White,
                     )
             MaterialTheme(colorScheme = palette) {
@@ -187,9 +196,7 @@ class MainActivity : FragmentActivity() {
             selectedTab = 0
             day = today
         }
-        Column(
-            Modifier.fillMaxSize().daylight(light).safeDrawingPadding().padding(horizontal = 18.dp)
-        ) {
+        Column(Modifier.fillMaxSize().daylight(light).safeDrawingPadding()) {
             AnimatedContent(
                 targetState = selectedTab,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -208,26 +215,27 @@ class MainActivity : FragmentActivity() {
                     Column(
                         Modifier.fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 16.dp),
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Image(
+                                painterResource(R.drawable.icon_mark),
+                                null,
+                                Modifier.size(44.dp).background(Color(0xFF286891), CircleShape),
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Caption(day.label("EEEE, MMMM d"), muted)
                                 Text(
-                                    if (page == 0)
-                                        when (now.hour) {
-                                            in 0..11 -> "Good morning"
-                                            in 12..17 -> "Good afternoon"
-                                            else -> "Good evening"
-                                        }
-                                    else labels[page],
-                                    fontSize = 31.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = (-1).sp,
+                                    if (page == 0 && day == today) "Today’s habits"
+                                    else if (page == 0) "Schedule" else labels[page],
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-.6).sp,
                                 )
                             }
                             if (page == 0 || page == 1)
@@ -238,7 +246,7 @@ class MainActivity : FragmentActivity() {
                         when (page) {
                             0,
                             3 -> {
-                                if (page == 3 || day != today)
+                                if (day != today)
                                     Row(
                                         Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -250,7 +258,7 @@ class MainActivity : FragmentActivity() {
                                 if (page == 3) Month(history, day) { day = it }
                                 else Week(day) { day = it }
                                 val tasks = history.tasks(day)
-                                if (page == 0) Dashboard(history, day, tasks, add, edit)
+                                if (page == 0) Dashboard(day, tasks, add, edit) { selectedTab = 1 }
                                 Title(if (page == 0) "Schedule" else day.label("EEEE, MMM d"))
                                 if (tasks.isEmpty())
                                     Caption("Nothing scheduled. Add a habit to get started.")
@@ -266,6 +274,16 @@ class MainActivity : FragmentActivity() {
                                             .savedPulse(t.h.id == savedId, savedGlow),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                t.h.symbol(),
+                                                Modifier.background(
+                                                        lilac.copy(alpha = .07f),
+                                                        CircleShape,
+                                                    )
+                                                    .padding(8.dp),
+                                                fontSize = 22.sp,
+                                            )
+                                            Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f).clickable { edit(t.h) }) {
                                                 Caption(
                                                     t.h.kind +
@@ -306,6 +324,7 @@ class MainActivity : FragmentActivity() {
                                             }
                                     }
                                 }
+                                if (page == 0) Heat(history)
                             }
                             1 -> {
                                 Button(add) { Text("New habit") }
@@ -339,49 +358,45 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .glass(lilac, CircleShape)
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
+            Row(Modifier.fillMaxWidth().background(coal).padding(vertical = 5.dp)) {
                 labels.forEachIndexed { i, label ->
                     val active = i == selectedTab
-                    val fill by
-                        animateColorAsState(
-                            if (active) lilac else Color.Transparent,
-                            tween(185),
-                            label = "Tab background",
-                        )
                     val ink by
                         animateColorAsState(
-                            if (active) MaterialTheme.colorScheme.onPrimary else muted,
+                            if (active) lilac else muted,
                             tween(185),
-                            label = "Tab icon",
+                            label = "Tab ink",
                         )
-                    val iconScale by
+                    val lift by
                         animateFloatAsState(
-                            if (active) 1.07f else .96f,
-                            tween(185),
-                            label = "Tab emphasis",
+                            if (active) 1f else 0f,
+                            spring(dampingRatio = .6f),
+                            label = "Tab lift",
                         )
-                    IconButton(
-                        {
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 58.dp).clickable {
                             selectedTab = i
                             if (i == 0) day = today
                         },
-                        Modifier.background(fill, CircleShape),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             painterResource(icons[i]),
                             label,
-                            modifier =
-                                Modifier.graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
+                            Modifier.size(22.dp).graphicsLayer {
+                                translationY = -3.dp.toPx() * lift
+                                scaleX = 1 + .08f * lift
+                                scaleY = scaleX
+                            },
                             tint = ink,
+                        )
+                        Text(
+                            label,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            color = ink,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                         )
                     }
                 }

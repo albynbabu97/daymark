@@ -30,6 +30,8 @@ class StreakWidget : SummaryWidget()
 
 class WeekWidget : SummaryWidget()
 
+class FireWidget : SummaryWidget()
+
 class RingWidget : SummaryWidget()
 
 class FlameWidget : SummaryWidget()
@@ -43,6 +45,7 @@ internal enum class Tile(val provider: Class<out SummaryWidget>, val layout: Int
     STREAK(StreakWidget::class.java, R.layout.summary),
     QUICK(QuickWidget::class.java, R.layout.summary),
     WEEK(WeekWidget::class.java, R.layout.summary),
+    FIRE(FireWidget::class.java, R.layout.widget_fire),
     RING(RingWidget::class.java, R.layout.widget_ring),
     FLAME(FlameWidget::class.java, R.layout.widget_flame),
     TICK(TickWidget::class.java, R.layout.widget_tick),
@@ -76,6 +79,7 @@ internal fun History.card(provider: Class<*>, counters: List<Counter>): Card {
                     check = next,
                 )
         }
+        FireWidget::class.java,
         FlameWidget::class.java,
         StreakWidget::class.java -> {
             val best =
@@ -187,7 +191,7 @@ private fun Card.graphic(accent: Int): Bitmap {
 
 internal fun Context.renderWidget(data: Card, tile: Tile = Tile.TODAY): RemoteViews {
     val card = data.visible(widgetMode)
-    val light = preferences.getBoolean("light", false)
+    val light = preferences.getBoolean("light", true)
     val accent =
         Color.parseColor(
             when (card.destination) {
@@ -196,7 +200,7 @@ internal fun Context.renderWidget(data: Card, tile: Tile = Tile.TODAY): RemoteVi
                 else ->
                     if (card.levels.isNotEmpty()) {
                         if (light) "#006747" else "#76E9C0"
-                    } else if (light) "#613697" else "#C9B5FF"
+                    } else if (light) "#246796" else "#A2D7F2"
             }
         )
     val open =
@@ -204,6 +208,25 @@ internal fun Context.renderWidget(data: Card, tile: Tile = Tile.TODAY): RemoteVi
             .putExtra("destination", card.destination)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     val privateMode = widgetMode == "Private"
+    if (tile == Tile.FIRE) {
+        val count = if (privateMode) null else card.metric.toLongOrNull() ?: 0L
+        return RemoteViews(packageName, tile.layout).apply {
+            setImageViewBitmap(R.id.widgetRoot, fireBitmap(count))
+            setContentDescription(
+                R.id.widgetRoot,
+                if (count == null) "Open streaks" else "Longest current streak, $count days",
+            )
+            setOnClickPendingIntent(
+                R.id.widgetRoot,
+                PendingIntent.getActivity(
+                    this@renderWidget,
+                    12,
+                    open,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+    }
     return RemoteViews(packageName, tile.layout).apply {
         setInt(
             R.id.widgetRoot,
@@ -273,7 +296,8 @@ internal suspend fun Context.updateWidgets(h: History) =
             val component = ComponentName(this, tile.provider)
             if (manager.getAppWidgetIds(component).isEmpty()) continue
             val counters =
-                if (tile == Tile.STREAK || tile == Tile.FLAME) database().store().counters().first()
+                if (tile == Tile.STREAK || tile == Tile.FLAME || tile == Tile.FIRE)
+                    database().store().counters().first()
                 else emptyList()
             manager.updateAppWidget(component, renderWidget(h.card(tile.provider, counters), tile))
         }

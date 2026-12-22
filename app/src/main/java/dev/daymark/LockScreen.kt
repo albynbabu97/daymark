@@ -25,9 +25,9 @@ internal fun LockScreen(light: Boolean, unlock: ((String) -> Unit) -> Unit) {
     var message by remember { mutableStateOf("") }
     val rise = remember { Animatable(0f) }
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(1150, easing = FastOutSlowInEasing)) }
-    val sky = if (light) Color(0xFFE4EAFF) else Color(0xFF09091A)
-    val base = if (light) Color(0xFFF8F6FF) else Color(0xFF0B0914)
-    val ink = if (light) Color(0xFF292144) else Color(0xFFFFF9F6)
+    val sky = if (light) Color(0xFFD9F3FA) else Color(0xFF06172B)
+    val base = if (light) Color(0xFFF3FAFC) else Color(0xFF071520)
+    val ink = if (light) Color(0xFF102D40) else Color(0xFFFFF9F6)
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         val height = maxHeight
         val horizonHeight = minOf(height * .69f, maxWidth * 1.60f)
@@ -49,7 +49,7 @@ internal fun LockScreen(light: Boolean, unlock: ((String) -> Unit) -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(36.dp).background(Color(0xFF29203E), CircleShape),
+                    Modifier.size(36.dp).background(Color(0xFF246796), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -99,8 +99,8 @@ internal fun LockScreen(light: Boolean, unlock: ((String) -> Unit) -> Unit) {
                 )
                 Spacer(Modifier.height(32.dp))
                 val gradient =
-                    if (light) listOf(Color(0xFF6040AD), Color(0xFF403078))
-                    else listOf(Color(0xFFE9DEFF), Color(0xFFC1ACFF))
+                    if (light) listOf(Color(0xFF3579A6), Color(0xFF18577F))
+                    else listOf(Color(0xFFC5EAFB), Color(0xFF8CCBED))
                 Button(
                     onClick = {
                         message = ""
@@ -114,7 +114,7 @@ internal fun LockScreen(light: Boolean, unlock: ((String) -> Unit) -> Unit) {
                     colors =
                         ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = if (light) Color.White else Color(0xFF23163A),
+                            contentColor = if (light) Color.White else Color(0xFF092C43),
                         ),
                 ) {
                     Icon(Icons.Default.Lock, null, Modifier.size(20.dp))
@@ -137,14 +137,14 @@ private fun DrawScope.landscape(light: Boolean, sky: Color, base: Color, rise: F
     val sun = c + Offset(0f, (1 - rise) * radius * .7f)
     val horizon = h * .698f
     val stars = Random(73)
-    val gold = if (light) Color(0xFFFF8D52) else Color(0xFFFF8752)
+    val gold = if (light) Color(0xFFFFB561) else Color(0xFFFF9B64)
     val veil = if (light) Color.White else Color(0xFFFFE2BD)
     drawRect(
         Brush.verticalGradient(
             0f to sky,
-            .32f to if (light) Color(0xFFB3C6F5) else Color(0xFF27204C),
-            .54f to if (light) Color(0xFFFFC9C2) else Color(0xFF935886),
-            .7f to Color(0xFFFFB076),
+            .32f to if (light) Color(0xFFAFDBEB) else Color(0xFF143D60),
+            .54f to if (light) Color(0xFFFFE4C5) else Color(0xFF437B96),
+            .7f to Color(0xFFFFD397),
             1f to base,
         )
     )
@@ -193,8 +193,8 @@ private fun DrawScope.landscape(light: Boolean, sky: Color, base: Color, rise: F
             cubicTo(w * .21f, h * .43f, w * .30f, h * .69f, w * .56f, h * .59f)
             cubicTo(w * .74f, h * .53f, w * .84f, h * .42f, w, h * .49f)
         },
-        0xFFBC95B3,
-        0xFF8E4B70,
+        0xFF91BBCA,
+        0xFF3B6D89,
     )
     ridge(
         Path().apply {
@@ -202,8 +202,8 @@ private fun DrawScope.landscape(light: Boolean, sky: Color, base: Color, rise: F
             cubicTo(w * .20f, h * .52f, w * .26f, h * .62f, w * .48f, h * .64f)
             cubicTo(w * .72f, h * .67f, w * .80f, h * .53f, w, h * .54f)
         },
-        0xFF9688B5,
-        0xFF543463,
+        0xFF6396B1,
+        0xFF244F6D,
     )
     ridge(
         Path().apply {
@@ -211,14 +211,14 @@ private fun DrawScope.landscape(light: Boolean, sky: Color, base: Color, rise: F
             cubicTo(w * .2f, h * .59f, w * .28f, h * .694f, w * .61f, h * .682f)
             cubicTo(w * .74f, h * .68f, w * .9f, h * .61f, w, h * .6f)
         },
-        0xFF726FA2,
-        0xFF302246,
+        0xFF457A99,
+        0xFF15364D,
     )
     drawRect(
         Brush.verticalGradient(
             listOf(
-                if (light) Color(0xFFFFD4BF) else Color(0xFFC47D88),
-                if (light) Color(0xFFA79FC9) else Color(0xFF453360),
+                if (light) Color(0xFFD2EDF6) else Color(0xFF739DB2),
+                if (light) Color(0xFF9EC3D6) else Color(0xFF22455F),
                 base,
             ),
             horizon,
@@ -239,7 +239,7 @@ private fun DrawScope.landscape(light: Boolean, sky: Color, base: Color, rise: F
             StrokeCap.Round,
         )
     }
-    val shore = if (light) Color(0xFF655F94) else Color(0xFF17142F)
+    val shore = if (light) Color(0xFF305D7E) else Color(0xFF0D263A)
     drawPath(
         Path().apply {
             moveTo(0f, h * .61f)

@@ -10,11 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -29,206 +31,277 @@ val muted
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 val coal
     @Composable get() = MaterialTheme.colorScheme.surface
-val curve = RoundedCornerShape(26.dp)
+val curve = RoundedCornerShape(22.dp)
 
 fun Long.date(): LocalDate = LocalDate.ofEpochDay(this)
 
 fun Long.label(pattern: String) = date().format(DateTimeFormatter.ofPattern(pattern))
 
-// Broad, diffuse colour behind the scrollable content keeps the translucent
-// surfaces legible without taking a bitmap snapshot on every scroll frame.
 fun Modifier.daylight(light: Boolean) = drawBehind {
-    fun haze(x: Float, y: Float, r: Float, color: Color) {
+    val w = size.width
+    val h = size.height
+    val mist = if (light) Color(0xFFEEF5F6) else Color(0xFF081720)
+    drawRect(
+        Brush.verticalGradient(listOf(if (light) Color(0xFFBCDCE5) else Color(0xFF163B53), mist))
+    )
+    fun cloud(x: Float, y: Float, r: Float) {
         drawRect(
             Brush.radialGradient(
-                listOf(color, Color.Transparent),
-                Offset(size.width * x, size.height * y),
-                size.width * r,
+                listOf(Color.White.copy(alpha = if (light) .49f else .06f), Color.Transparent),
+                Offset(w * x, h * y),
+                w * r,
             )
         )
     }
-    haze(.94f, .14f, .95f, Color(if (light) 0x425D91EF else 0x463B397E))
-    haze(-.1f, .38f, .84f, Color(if (light) 0x3DFFA566 else 0x384E2A1D))
-    haze(.74f, 1f, .9f, Color(if (light) 0x383DCCAC else 0x352B685B))
+    cloud(.14f, .1f, .45f)
+    cloud(.78f, .21f, .35f)
+    cloud(.48f, .33f, .5f)
+    for (i in 0..2) {
+        val y = h * (.28f + i * .17f)
+        val ridge =
+            Path().apply {
+                moveTo(0f, y)
+                cubicTo(w * .14f, y - h * .11f, w * .31f, y + h * .08f, w * .56f, y)
+                cubicTo(w * .73f, y - h * .05f, w * .84f, y - h * .15f, w, y - h * .13f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+        drawPath(
+            ridge,
+            Brush.verticalGradient(
+                listOf(Color(0xFF37769C).copy(alpha = if (light) .16f else .2f), Color.Transparent),
+                y - h * .12f,
+                y + h * .23f,
+            ),
+        )
+    }
 }
 
 @Composable
-fun Modifier.glass(tint: Color, shape: Shape = curve): Modifier {
-    val light = coal == Color.White
-    val rim =
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = if (light) .96f else .32f),
-                Color.White.copy(alpha = if (light) .48f else .045f),
-                tint.copy(alpha = .17f),
-            )
-        )
-    val frost =
-        if (light) listOf(Color(0xEFFFFFFF), Color(0x9FFFFFFF))
-        else listOf(Color(0xC52F2E37), Color(0xA311121A))
-    return clip(shape)
-        .background(Brush.linearGradient(frost))
-        .drawBehind {
-            drawRect(
-                Brush.radialGradient(
-                    listOf(tint.copy(alpha = if (light) .12f else .27f), Color.Transparent),
-                    Offset(size.width * .97f, 0f),
-                    size.maxDimension * .85f,
-                )
-            )
-            drawRect(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = if (light) .27f else .042f), Color.Transparent),
-                    endY = size.height * .64f,
-                )
-            )
-        }
-        .border(1.dp, rim, shape)
-}
+fun Modifier.glass(tint: Color, shape: Shape = curve): Modifier =
+    shadow(3.dp, shape, ambientColor = Color(0x30205F82), spotColor = Color(0x40205F82))
+        .clip(shape)
+        .background(coal)
+        .border(1.dp, tint.copy(alpha = .06f), shape)
 
 @Composable
 fun Panel(tint: Color, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.glass(tint).padding(17.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         content = body,
     )
 }
 
 @Composable
 fun Caption(value: String, color: Color = muted) =
-    Text(
-        value,
-        color = color,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = .3.sp,
-    )
+    Text(value, color = color, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
 
 @Composable
 fun Title(value: String) =
     Text(
         value,
-        fontSize = 23.sp,
-        lineHeight = 27.sp,
+        fontSize = 18.sp,
+        lineHeight = 23.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-.6).sp,
+        letterSpacing = (-.5).sp,
     )
 
 @Composable
 fun Week(day: Long, select: (Long) -> Unit) {
     val first = day - day.date().dayOfWeek.value + 1
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         for (d in first..first + 6) {
             val active = d == day
-            val bg by
-                animateColorAsState(
-                    if (active) orange else Color.Transparent,
-                    label = "Selected date",
-                )
+            val bg by animateColorAsState(if (active) lilac else coal, tween(230), label = "Date")
+            val lift by animateDpAsState(if (active) 3.dp else 0.dp, tween(230), label = "Lift")
             Column(
                 Modifier.weight(1f)
+                    .offset(y = -lift)
                     .clip(CircleShape)
                     .background(bg)
                     .clickable { select(d) }
-                    .padding(vertical = 12.dp),
+                    .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Caption(
-                    d.label("EEE").take(2),
-                    if (active) MaterialTheme.colorScheme.onTertiary else muted,
-                )
                 Spacer(Modifier.height(5.dp))
-                Text(
-                    d.label("d"),
-                    color =
-                        if (active) MaterialTheme.colorScheme.onTertiary
-                        else MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
+                Caption(
+                    d.label("EEEEE").take(1),
+                    if (active) MaterialTheme.colorScheme.onPrimary else muted,
                 )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 32.dp)
+                        .background(if (active) coal else lilac.copy(alpha = .055f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(d.label("d"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
 }
 
+fun Habit.symbol(): String {
+    val title = name.lowercase()
+    return when {
+        kind == "Skincare" -> "🧴"
+        kind == "Supplement" -> "💊"
+        "vitamin" in title -> "💊"
+        "serum" in title -> "🧴"
+        "run" in title || "jog" in title -> "🏃"
+        "walk" in title || "steps" in title -> "👟"
+        "water" in title || "hydrat" in title -> "💧"
+        "sleep" in title -> "🌙"
+        "read" in title || "study" in title -> "📚"
+        "yoga" in title || "meditat" in title -> "🧘"
+        "gym" in title || "train" in title || "workout" in title -> "🏋️"
+        "journal" in title || "write" in title -> "📝"
+        "bike" in title || "cycl" in title -> "🚴"
+        "music" in title || "guitar" in title -> "🎵"
+        else -> "🌱"
+    }
+}
+
 @Composable
 fun Dashboard(
-    history: History,
     day: Long,
     tasks: List<Task>,
     add: () -> Unit,
     edit: (Habit) -> Unit,
+    details: () -> Unit,
 ) {
-    val done = tasks.count { it.state == "Done" }
-    val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-    val next =
-        tasks.firstOrNull {
-            it.state == "Open" && it.slot.isNotEmpty() && (day > history.today || it.slot >= time)
-        }
-    val fraction by
-        animateFloatAsState(
-            if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size,
-            tween(550),
-            label = "Completion",
-        )
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-        Panel(orange, Modifier.weight(1.07f).fillMaxHeight()) {
-            Caption("Routine", orange)
-            AnimatedContent(tasks.size - done, label = "Remaining") {
-                Text("$it", fontSize = 62.sp, lineHeight = 66.sp, fontWeight = FontWeight.Light)
-            }
-            Caption(if (day < history.today) "missed" else "remaining")
-            Spacer(Modifier.weight(1f))
-            tasks
-                .filter { it.state != "Done" }
-                .take(3)
-                .forEach {
-                    Text(
-                        it.h.name,
-                        Modifier.clickable { edit(it.h) },
-                        maxLines = 1,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            FilledTonalButton(
-                onClick = add,
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = orange,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                    ),
-            ) {
-                Text("Add habit")
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Panel(lilac, Modifier.fillMaxWidth().weight(1f, false)) {
-                Caption("Up next", lilac)
-                Title(next?.slot ?: "—")
-                Text(next?.h?.name ?: "No more alerts", maxLines = 2, fontSize = 14.sp)
-            }
-            Panel(mint, Modifier.fillMaxWidth()) {
-                Caption("Progress", mint)
-                Box(contentAlignment = Alignment.Center) {
-                    val ring = mint
-                    Canvas(Modifier.size(90.dp).padding(6.dp)) {
-                        val stroke = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
-                        drawCircle(ring.copy(alpha = .14f), style = stroke)
-                        drawArc(
-                            Brush.sweepGradient(listOf(ring, ring.copy(alpha = .68f), ring)),
-                            -90f,
-                            360f * fraction,
-                            false,
-                            style = stroke,
-                        )
-                    }
-                    Text("$done / ${tasks.size}", fontWeight = FontWeight.Bold)
-                }
-                Caption("${tasks.percent()}% complete")
-            }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Title("Activities")
+        TextButton(details, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text("View habits")
         }
     }
-    Heat(history)
+    val activities = tasks.map { it.h }.distinctBy { it.id }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        activities.forEach { habit ->
+            val done = tasks.filter { it.h.id == habit.id }.all { it.state == "Done" }
+            val scale by
+                animateFloatAsState(
+                    if (done) 1.12f else 1f,
+                    spring(dampingRatio = .55f),
+                    label = "Completion",
+                )
+            Column(
+                Modifier.width(124.dp)
+                    .heightIn(min = 112.dp)
+                    .glass(lilac)
+                    .clickable { edit(habit) }
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    habit.symbol(),
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                    fontSize = 37.sp,
+                    lineHeight = 48.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    habit.name,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (done) mint else LocalContentColor.current,
+                )
+            }
+        }
+        Column(
+            Modifier.width(if (activities.isEmpty()) 180.dp else 105.dp)
+                .heightIn(min = 112.dp)
+                .glass(lilac)
+                .clickable { add() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("+", fontSize = 32.sp, color = lilac)
+            Caption(if (activities.isEmpty()) "Add your first habit" else "Add habit", lilac)
+        }
+    }
+    val done = tasks.count { it.state == "Done" }
+    val next =
+        tasks.firstOrNull {
+            it.state == "Open" &&
+                it.slot.isNotEmpty() &&
+                (day != LocalDate.now().toEpochDay() ||
+                    it.slot >= LocalTime.now().toString().take(5))
+        }
+    val blue = lilac
+    val fraction by animateFloatAsState(tasks.percent() / 100f, tween(550), label = "Day progress")
+    Panel(blue, Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.nav_insights), null, Modifier.size(21.dp), tint = blue)
+            Spacer(Modifier.width(9.dp))
+            Title("Daily progress")
+            Spacer(Modifier.weight(1f))
+            Caption("${tasks.percent()}% complete", blue)
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            AnimatedContent(done, label = "Completed count") {
+                Text("$it", fontSize = 41.sp, lineHeight = 46.sp, letterSpacing = (-1.8).sp)
+            }
+            Text(
+                " / ${tasks.size} check-ins",
+                Modifier.padding(bottom = 4.dp),
+                color = muted,
+                fontSize = 15.sp,
+            )
+        }
+        Canvas(Modifier.fillMaxWidth().height(50.dp)) {
+            val dx = size.width / 28
+            for (i in 0..27) {
+                val x = dx * (i + .5f)
+                val tone = lerp(blue.copy(alpha = .22f), blue, (fraction * 28 - i).coerceIn(0f, 1f))
+                drawLine(
+                    tone,
+                    Offset(x, dx * .32f),
+                    Offset(x, size.height - dx * .32f),
+                    dx * .58f,
+                    StrokeCap.Round,
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "${tasks.count { it.state=="Open" }} open",
+                Modifier.background(blue, CircleShape).padding(horizontal = 13.dp, vertical = 6.dp),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+            Text(
+                if (next == null) "${tasks.count {it.state=="Missed"}} missed"
+                else "Next  ${next.slot} · ${next.h.name}",
+                Modifier.background(blue.copy(alpha = .08f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
@@ -239,12 +312,12 @@ fun Heat(history: History) {
             (end - 111..end).map { if (it <= history.today) history.tasks(it) else emptyList() }
         }
     val all = days.flatten()
-    val empty = if (coal == Color.White) Color(0xFFE8DFDB) else Color(0xFF302925)
-    val heat = if (coal == Color.White) Color(0xFFEA6226) else orange
-    Panel(if (coal == Color.White) orange else Color(0xFF56301C), Modifier.fillMaxWidth()) {
+    val empty = if (coal == Color.White) Color(0xFFE6EFF3) else Color(0xFF273D4B)
+    val heat = lilac
+    Panel(lilac, Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Title("Consistency")
-            Text(if (all.isEmpty()) "—" else "${all.percent()}%", color = orange, fontSize = 21.sp)
+            Text(if (all.isEmpty()) "—" else "${all.percent()}%", color = lilac, fontSize = 21.sp)
         }
         Caption("Last 16 weeks   ·   ${all.count { it.state=="Done" }} check-ins")
         Canvas(
@@ -313,32 +386,62 @@ fun Month(history: History, day: Long, select: (Long) -> Unit) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (d.date().month == date.month) {
                             val items = history.tasks(d)
-                            val color =
-                                when {
-                                    items.isEmpty() -> Color.Transparent
-                                    items.percent() == 100 -> mint
-                                    items.any { it.state == "Missed" } -> orange
-                                    else -> lilac
-                                }
-                            Column(
+                            val complete = items.isNotEmpty() && items.percent() == 100
+                            val missed = items.any { it.state == "Missed" }
+                            val blue = lilac
+                            val fill by
+                                animateColorAsState(
+                                    if (complete) blue
+                                    else blue.copy(alpha = if (day == d) .18f else .055f),
+                                    tween(220),
+                                    label = "Date fill",
+                                )
+                            Box(
                                 Modifier.fillMaxWidth()
-                                    .clip(curve)
-                                    .background(
-                                        if (day == d) MaterialTheme.colorScheme.primaryContainer
-                                        else Color.Transparent
-                                    )
+                                    .aspectRatio(1f)
                                     .clickable { select(d) }
-                                    .padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                                    .padding(2.dp)
+                                    .border(
+                                        if (day == d) 2.dp else 0.dp,
+                                        if (day == d) blue else Color.Transparent,
+                                        CircleShape,
+                                    )
+                                    .padding(3.dp)
+                                    .clip(CircleShape)
+                                    .background(fill)
+                                    .drawBehind {
+                                        if (missed)
+                                            for (k in 0..10) {
+                                                val y = size.width * k / 5
+                                                drawLine(
+                                                    blue.copy(alpha = .23f),
+                                                    Offset(0f, y),
+                                                    Offset(size.width, y - size.width),
+                                                    2.dp.toPx(),
+                                                )
+                                            }
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text(d.label("d"))
-                                Spacer(Modifier.size(5.dp).background(color, CircleShape))
+                                Text(
+                                    d.label("d"),
+                                    fontSize = 13.sp,
+                                    color =
+                                        if (complete) MaterialTheme.colorScheme.onPrimary
+                                        else LocalContentColor.current,
+                                )
+                                if (items.isNotEmpty() && !complete && !missed)
+                                    Spacer(
+                                        Modifier.align(Alignment.BottomCenter)
+                                            .size(4.dp)
+                                            .background(blue, CircleShape)
+                                    )
                             }
                         }
                     }
                 }
             }
         }
-        Caption("Green • complete    Orange • missed")
+        Caption("Solid · complete    Striped · missed    Dot · scheduled")
     }
 }
