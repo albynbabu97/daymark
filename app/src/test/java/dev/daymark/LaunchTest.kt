@@ -16,6 +16,23 @@ class LaunchTest {
 
     @Test
     @Config(qualifiers = "w320dp-h480dp-mdpi")
+    fun selectedTabKeepsAccessibleNameWithoutVisibleLabel() {
+        with(compose) {
+            val tabs = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
+            for (active in listOf("Settings", "Streaks", "Today")) {
+                onNodeWithContentDescription(active).performClick()
+                waitForIdle()
+                for (name in tabs) {
+                    val tab = onNodeWithContentDescription(name).assertIsDisplayed()
+                    if (active == name) tab.assertIsSelected().assert(hasText(name).not())
+                    else tab.assertIsNotSelected().assert(hasText(name))
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-mdpi")
     fun smallScreenSheet() {
         with(compose) {
             onNodeWithContentDescription("Add habit").performClick()

@@ -59,125 +59,108 @@ fun FloatingTabs(labels: List<String>, icons: List<Int>, current: Int, select: (
     val surface = coal
     val accent = lilac
     val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
-        val diameter = minOf(56.dp, maxWidth / labels.size - 2.dp)
-        val centerY = 29.dp
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(80.dp)
+    ) {
+        // Reserve space beyond the first and last tab for the outer corner and shoulder.
+        val inset = 13.dp
+        val step = (maxWidth - inset * 2) / labels.size
+        val radius = minOf(26.dp, step / 2)
+        val centerY = 24.dp
+        val centerX = inset + step * (position + .5f)
         val font =
             with(androidx.compose.ui.platform.LocalDensity.current) {
-                minOf(10.sp.toDp(), diameter * .18f).toSp()
+                minOf(10.sp.toDp(), step * .19f).toSp()
             }
-        Row(
-            Modifier.fillMaxWidth().height(78.dp).drawBehind {
-                val step = size.width / labels.size
-                val x =
-                    step *
-                        (if (layoutDirection == LayoutDirection.Ltr) position + .5f
-                        else labels.size - position - .5f)
-                val center = Offset(x, centerY.toPx())
-                val r = diameter.toPx() / 2 + 3.dp.toPx()
-                val top = center.y - 4.dp.toPx()
-                val bottom = center.y + r
-                val corner = 20.dp.toPx()
-                val w = size.width
-                val h = size.height
-                // Join horizontal shoulders to the circular cradle with matching tangents.
-                val span = r * 1.38f
-                val left = (x - span).coerceAtLeast(0f)
-                val right = (w - x - span).coerceAtLeast(0f)
-                val lc = minOf(corner, left)
-                val rc = minOf(corner, right)
-                val bar =
-                    Path().apply {
-                        moveTo(0f, h - corner)
-                        if (left > 0) {
-                            lineTo(0f, top + lc)
-                            quadraticTo(0f, top, lc, top)
-                            lineTo(left, top)
-                            cubicTo(x - r, top, x - r, center.y, x - r * .88f, center.y + r * .48f)
-                            cubicTo(
-                                x - r * .7f,
-                                center.y + r * .86f,
-                                x - r * .36f,
-                                bottom,
-                                x,
-                                bottom,
-                            )
-                        } else {
-                            lineTo(0f, center.y + r * .85f)
-                            cubicTo(0f, center.y + r * .39f, x - r * .76f, bottom, x, bottom)
-                        }
-                        if (right > 0) {
-                            cubicTo(
-                                x + r * .36f,
-                                bottom,
-                                x + r * .7f,
-                                center.y + r * .86f,
-                                x + r * .88f,
-                                center.y + r * .48f,
-                            )
-                            cubicTo(x + r, center.y, x + r, top, x + span, top)
-                            lineTo(w - rc, top)
-                            quadraticTo(w, top, w, top + rc)
-                        } else {
-                            cubicTo(
-                                x + r * .76f,
-                                bottom,
-                                w,
-                                center.y + r * .39f,
-                                w,
-                                center.y + r * .85f,
-                            )
-                        }
-                        lineTo(w, h - corner)
-                        quadraticTo(w, h, w - corner, h)
-                        lineTo(corner, h)
-                        quadraticTo(0f, h, 0f, h - corner)
-                        close()
-                    }
-                drawPath(bar, surface)
-                drawPath(
-                    bar,
-                    accent.copy(alpha = .16f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                )
-                drawCircle(accent, diameter.toPx() / 2, center)
-            }
-        ) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val x =
+                if (layoutDirection == LayoutDirection.Ltr) centerX.toPx() else w - centerX.toPx()
+            val y = centerY.toPx()
+            val r = radius.toPx()
+            val shoulder = 7.dp.toPx()
+            // The shoulder circles touch the notch externally and the top edge horizontally.
+            val dx = kotlin.math.sqrt(r * r + 2 * r * shoulder)
+            val angle = Math.toDegrees(kotlin.math.atan2(shoulder, dx).toDouble()).toFloat()
+            val corner = minOf(17.dp.toPx(), x - dx, w - x - dx)
+            val base = 18.dp.toPx()
+            val bar =
+                Path().apply {
+                    moveTo(0f, y + corner)
+                    quadraticTo(0f, y, corner, y)
+                    lineTo(x - dx, y)
+                    arcTo(Rect(Offset(x - dx, y + shoulder), shoulder), -90f, 90f - angle, false)
+                    arcTo(Rect(Offset(x, y), r), 180f - angle, 2 * angle - 180f, false)
+                    arcTo(
+                        Rect(Offset(x + dx, y + shoulder), shoulder),
+                        180f + angle,
+                        90f - angle,
+                        false,
+                    )
+                    lineTo(w - corner, y)
+                    quadraticTo(w, y, w, y + corner)
+                    lineTo(w, h - base)
+                    quadraticTo(w, h, w - base, h)
+                    lineTo(base, h)
+                    quadraticTo(0f, h, 0f, h - base)
+                    close()
+                }
+            drawPath(bar, surface)
+            drawPath(
+                bar,
+                accent.copy(alpha = .16f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
+            )
+            drawCircle(accent, r - 3.dp.toPx(), Offset(x, y))
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
             labels.forEachIndexed { i, label ->
                 val active = i == current
-                val lift = (1f - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
-                val ink = if (lift > .5f) MaterialTheme.colorScheme.onPrimary else muted
                 Box(
                     Modifier.weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
-                        .semantics { selected = active }
-                        .clickable { select(i) },
+                        .semantics {
+                            selected = active
+                            contentDescription = label
+                        }
+                        .clickable(role = Role.Tab) { select(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        Modifier.offset(y = centerY + 20.dp * (1 - lift) - 39.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            painterResource(icons[i]),
-                            label,
-                            Modifier.size(minOf(20.dp, diameter * .36f)),
-                            tint = ink,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            label,
-                            maxLines = 1,
-                            fontSize = font,
-                            lineHeight = font * 1.15f,
-                            color = ink,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    }
+                    if (!active)
+                        Column(
+                            Modifier.offset(y = 12.dp).graphicsLayer {
+                                alpha = kotlin.math.abs(position - i).coerceIn(0f, 1f)
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                painterResource(icons[i]),
+                                null,
+                                Modifier.size(20.dp),
+                                tint = muted,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                label,
+                                maxLines = 1,
+                                fontSize = font,
+                                lineHeight = font * 1.15f,
+                                color = muted,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                 }
             }
         }
+        val iconSize = minOf(24.dp, radius)
+        Icon(
+            painterResource(icons[current]),
+            null,
+            Modifier.offset(x = centerX - iconSize / 2, y = centerY - iconSize / 2).size(iconSize),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }
 
