@@ -35,4 +35,45 @@ class LockTest {
             prefs.edit().remove("lock").remove("light").commit()
         }
     }
+
+    @Test
+    fun expiryBoundaries() {
+        Assert.assertTrue(AutoLock.IMMEDIATE.expired(0))
+        for ((mode, minutes) in
+            listOf(AutoLock.MINUTE to 1, AutoLock.FIVE to 5, AutoLock.FIFTEEN to 15)) {
+            Assert.assertFalse(mode.expired(minutes * 60000L - 1))
+            Assert.assertTrue(mode.expired(minutes * 60000L))
+        }
+        Assert.assertFalse(AutoLock.DEVICE.expired(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun lockChoiceSurvivesNavigationAndScreenOff() {
+        val prefs = ui.activity.preferences
+        try {
+            // Simulate enabling protection during an authenticated session.
+            prefs.edit().putBoolean("lock", true).commit()
+            ui.onNodeWithContentDescription("Settings").performClick()
+            ui.onNodeWithText("1 minute").performScrollTo().performClick()
+            ui.waitForIdle()
+            Assert.assertEquals(AutoLock.MINUTE, ui.activity.autoLock)
+            ui.onNodeWithContentDescription("Today").performClick()
+            ui.onNodeWithContentDescription("Settings").performClick()
+            ui.onNodeWithText("1 minute").assertIsSelected()
+            ui.onNodeWithText("When device locks").performScrollTo().performClick()
+            ui.waitForIdle()
+            Assert.assertEquals(AutoLock.DEVICE, ui.activity.autoLock)
+            ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            ui.onNodeWithText("Privacy").assertExists()
+            ui.runOnIdle {
+                ui.activity.sendBroadcast(
+                    android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF)
+                )
+            }
+            ui.onNodeWithText("Unlock Daymark").assertExists()
+        } finally {
+            prefs.edit().remove("lock").remove("autoLock").commit()
+        }
+    }
 }

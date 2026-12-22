@@ -40,41 +40,95 @@ fun Long.label(pattern: String) = date().format(DateTimeFormatter.ofPattern(patt
 fun Modifier.daylight(light: Boolean) = drawBehind {
     val w = size.width
     val h = size.height
-    val mist = if (light) Color(0xFFEEF5F6) else Color(0xFF081720)
-    drawRect(
-        Brush.verticalGradient(listOf(if (light) Color(0xFFBCDCE5) else Color(0xFF163B53), mist))
-    )
-    fun cloud(x: Float, y: Float, r: Float) {
+    val base =
+        if (light) listOf(Color(0xFFE3ECFF), Color(0xFFF2F6FC), Color(0xFFDCE9F3))
+        else listOf(Color(0xFF101C32), Color(0xFF090F1A), Color(0xFF0F1B2C))
+    drawRect(Brush.verticalGradient(base))
+    fun wash(x: Float, y: Float, tone: Color, r: Float) {
         drawRect(
-            Brush.radialGradient(
-                listOf(Color.White.copy(alpha = if (light) .49f else .06f), Color.Transparent),
-                Offset(w * x, h * y),
-                w * r,
-            )
+            Brush.radialGradient(listOf(tone, tone.copy(alpha = 0f)), Offset(w * x, h * y), r * w)
         )
     }
-    cloud(.14f, .1f, .45f)
-    cloud(.78f, .21f, .35f)
-    cloud(.48f, .33f, .5f)
-    for (i in 0..2) {
-        val y = h * (.28f + i * .17f)
-        val ridge =
-            Path().apply {
-                moveTo(0f, y)
-                cubicTo(w * .14f, y - h * .11f, w * .31f, y + h * .08f, w * .56f, y)
-                cubicTo(w * .73f, y - h * .05f, w * .84f, y - h * .15f, w, y - h * .13f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
+    wash(.95f, .05f, if (light) Color(0x997CDCCC) else Color(0x66307580), .8f)
+    wash(.05f, .45f, if (light) Color(0x66BEB4FF) else Color(0x553B438B), .85f)
+    wash(.9f, .95f, if (light) Color(0x88B0D7FF) else Color(0x55295481), .95f)
+}
+
+@Composable
+fun FloatingTabs(labels: List<String>, icons: List<Int>, current: Int, select: (Int) -> Unit) {
+    val surface = coal
+    val accent = lilac
+    val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
+    Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .heightIn(min = 80.dp)
+            .drawBehind {
+                val step = size.width / labels.size
+                val center =
+                    Offset(
+                        step *
+                            (if (layoutDirection == LayoutDirection.Ltr) position + .5f
+                            else labels.size - position - .5f),
+                        21.dp.toPx(),
+                    )
+                val radius = minOf(25.dp.toPx(), step * .46f)
+                val outline =
+                    Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                Rect(0f, 17.dp.toPx(), size.width, size.height),
+                                CornerRadius(23.dp.toPx()),
+                            )
+                        )
+                    }
+                val cut = Path().apply { addOval(Rect(center, radius)) }
+                val bar = Path.combine(PathOperation.Difference, outline, cut)
+                drawPath(bar, surface)
+                drawPath(
+                    bar,
+                    accent.copy(alpha = .18f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
+                )
+                drawCircle(accent, radius - 4.dp.toPx(), center)
+            },
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        labels.forEachIndexed { i, label ->
+            val active = i == current
+            val lift by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "Tab lift")
+            Column(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { select(i) }
+                    .heightIn(min = 80.dp)
+                    .padding(bottom = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                Box(Modifier.height(52.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(icons[i]),
+                        label,
+                        Modifier.size(21.dp).graphicsLayer {
+                            translationY = (11 - 17 * lift).dp.toPx()
+                        },
+                        tint =
+                            if (kotlin.math.abs(position - i) < .31f)
+                                MaterialTheme.colorScheme.onPrimary
+                            else muted,
+                    )
+                }
+                Text(
+                    label,
+                    maxLines = 1,
+                    fontSize = 10.sp,
+                    lineHeight = 17.sp,
+                    color = if (active) accent else muted,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                )
             }
-        drawPath(
-            ridge,
-            Brush.verticalGradient(
-                listOf(Color(0xFF37769C).copy(alpha = if (light) .16f else .2f), Color.Transparent),
-                y - h * .12f,
-                y + h * .23f,
-            ),
-        )
+        }
     }
 }
 
@@ -179,7 +233,7 @@ fun Dashboard(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Title("Activities")
-        TextButton(details, contentPadding = PaddingValues(horizontal = 4.dp)) {
+        OutlinedButton(details, contentPadding = PaddingValues(horizontal = 14.dp)) {
             Text("View habits")
         }
     }
@@ -368,9 +422,13 @@ fun Month(history: History, day: Long, select: (Long) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton({ select(date.minusMonths(1).toEpochDay()) }) { Text("‹", fontSize = 24.sp) }
+            OutlinedButton({ select(date.minusMonths(1).toEpochDay()) }) {
+                Text("‹", fontSize = 24.sp)
+            }
             Text(day.label("MMMM yyyy"))
-            TextButton({ select(date.plusMonths(1).toEpochDay()) }) { Text("›", fontSize = 24.sp) }
+            OutlinedButton({ select(date.plusMonths(1).toEpochDay()) }) {
+                Text("›", fontSize = 24.sp)
+            }
         }
         val first = start.toEpochDay() - start.dayOfWeek.value + 1
         Row {

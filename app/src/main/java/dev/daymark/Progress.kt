@@ -32,7 +32,7 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
             Text("$days ${if(days==1L)"day" else "days"}   ·   Best ${maxOf(days,c.best)}")
             if (days > 0)
                 FilledTonalButton({ award = Award(c.name, days) }) { Text("Share streak") }
-            TextButton({ editing = c }) { Text("Manage") }
+            OutlinedButton({ editing = c }) { Text("Manage") }
         }
     }
     editing?.let { c ->
@@ -54,7 +54,7 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
             }
             if (c in counters)
                 listOf("Reset", "Delete").forEach { action ->
-                    TextButton({
+                    OutlinedButton({
                         if (confirm != action) confirm = action
                         else {
                             scope.launch {
@@ -210,12 +210,21 @@ fun Insights(history: History, open: (Long) -> Unit) {
         .asReversed()
         .groupBy { it.day }
         .forEach { (date, items) ->
-            TextButton({ open(date) }) {
-                Text(
-                    date.label("MMM d") +
-                        "   /   " +
-                        items.joinToString { it.h.name + " " + it.slot }
-                )
+            Row(
+                Modifier.fillMaxWidth().glass(blue).clickable { open(date) }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Caption(date.label("MMM"), blue)
+                    Title(date.label("d"))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items.forEach { item ->
+                        Text(item.h.name + if (item.slot.isBlank()) "" else " · " + item.slot)
+                    }
+                }
+                Text("›", fontSize = 24.sp, color = blue)
             }
         }
 }

@@ -7,9 +7,12 @@ import android.view.WindowManager
 import androidx.activity.result.*
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import com.google.android.gms.auth.api.identity.*
@@ -221,7 +224,34 @@ fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
     var restore by remember { mutableStateOf("") }
     Panel(lilac, Modifier.fillMaxWidth()) {
         Title("Privacy")
-        Caption("Lock on leaving Daymark and hide reminder details.")
+        Caption("Protect Daymark with biometrics and hide reminder details.")
+        var delay by remember { mutableStateOf(autoLock) }
+        if (lock) {
+            Title("Auto-lock")
+            Caption(
+                "Choose when to lock after leaving Daymark. Turning off the screen always locks it."
+            )
+            Column {
+                AutoLock.entries.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(
+                                delay == option,
+                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                            ) {
+                                delay = option
+                                preferences.edit().putString("autoLock", option.name).apply()
+                            }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(delay == option, null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(option.title)
+                    }
+                }
+            }
+        }
         Button({
             authenticate {
                 lock = !lock
@@ -266,8 +296,8 @@ fun MainActivity.Settings(light: Boolean, changeTheme: (Boolean) -> Unit) {
                 Text("Save file")
             }
             Button({ backups.drive(false) }) { Text("Back up to Drive") }
-            TextButton({ restore = "file" }) { Text("Restore from file") }
-            TextButton({ restore = "Drive" }) { Text("Restore latest from Drive") }
+            OutlinedButton({ restore = "file" }) { Text("Restore from file") }
+            OutlinedButton({ restore = "Drive" }) { Text("Restore latest from Drive") }
         }
     }
     if (restore != "")

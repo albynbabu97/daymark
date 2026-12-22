@@ -26,7 +26,9 @@ Open Streaks and tap **Share streak** on a habit or manual streak with at least 
 
 ## Appearance and widgets
 
-Enable biometric lock under Settings → Privacy. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
+![Habit rows in both themes, missed check-ins and Settings](docs/themes.png)
+
+Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. All modes lock on screen-off and require authentication on a fresh launch. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)
 

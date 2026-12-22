@@ -32,6 +32,8 @@ fun Choices(items: List<String>, value: String, set: (String) -> Unit) {
                 shape = CircleShape,
                 colors =
                     FilterChipDefaults.filterChipColors(
+                        containerColor = coal,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
                         selectedContainerColor = lilac,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                     ),
@@ -39,7 +41,7 @@ fun Choices(items: List<String>, value: String, set: (String) -> Unit) {
                     FilterChipDefaults.filterChipBorder(
                         true,
                         value == it,
-                        borderColor = muted.copy(alpha = .26f),
+                        borderColor = muted.copy(alpha = .7f),
                     ),
             )
         }
@@ -345,12 +347,12 @@ fun Editor(
         if (existing)
             Caption("Changing the schedule recalculates history. Only matching check-ins count.")
         if (existing) {
-            TextButton({
+            OutlinedButton({
                 save(h.copy(archived = !h.archived, stopped = LocalDate.now().toEpochDay()))
             }) {
                 Text(if (h.archived) "Resume" else "Archive")
             }
-            TextButton({ if (confirm) delete() else confirm = true }) {
+            OutlinedButton({ if (confirm) delete() else confirm = true }) {
                 Text(
                     if (confirm) "Confirm permanent deletion" else "Delete habit & history",
                     color = orange,

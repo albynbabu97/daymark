@@ -1,5 +1,7 @@
 package dev.daymark
 
+import android.app.KeyguardManager
+import android.content.*
 import android.os.*
 import android.view.WindowManager
 import android.widget.Toast
@@ -17,11 +19,16 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.room.withTransaction
@@ -76,15 +83,49 @@ class MainActivity : FragmentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    private var departedAt: Long? = null
+    private val screenOff =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (locked && intent.action == Intent.ACTION_SCREEN_OFF) access = false
+            }
+        }
+
+    override fun onStart() {
+        super.onStart()
+        val elapsed = departedAt?.let { SystemClock.elapsedRealtime() - it }
+        if (
+            locked &&
+                (getSystemService(KeyguardManager::class.java).isDeviceLocked ||
+                    (elapsed != null && autoLock.expired(elapsed)))
+        )
+            access = false
+        departedAt = null
+    }
+
     override fun onStop() {
+        if (locked) {
+            departedAt = SystemClock.elapsedRealtime()
+            if (autoLock == AutoLock.IMMEDIATE) access = false
+        }
         super.onStop()
-        if (locked) access = false
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOff)
+        super.onDestroy()
     }
 
     override fun onCreate(state: Bundle?) {
         backups.reading = state?.getBoolean("reading") ?: false
         super.onCreate(state)
         enableEdgeToEdge()
+        ContextCompat.registerReceiver(
+            this,
+            screenOff,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         access = !locked
         if (locked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
@@ -106,7 +147,11 @@ class MainActivity : FragmentActivity() {
                         onSecondaryContainer = Color(0xFF14384F),
                         onSurface = Color(0xFF122632),
                         onBackground = Color(0xFF122632),
-                        primary = Color(0xFF286891),
+                        primary = Color(0xFF174F82),
+                        onPrimary = Color.White,
+                        outline = Color(0xFF576C82),
+                        outlineVariant = Color(0xFF8D9FAF),
+                        onPrimaryContainer = Color(0xFF103553),
                         secondary = Color(0xFF137465),
                         tertiary = Color(0xFFAD4C19),
                         onSurfaceVariant = Color(0xFF506572),
@@ -114,12 +159,16 @@ class MainActivity : FragmentActivity() {
                 else
                     darkColorScheme(
                         background = Color(0xFF081720),
-                        primaryContainer = Color(0xFF214861),
+                        primaryContainer = Color(0xFF284A68),
                         onPrimary = Color(0xFF08273D),
-                        secondaryContainer = Color(0xFF214861),
+                        secondaryContainer = Color(0xFF284A68),
                         onSecondaryContainer = Color.White,
-                        surface = Color(0xFF132E40),
-                        primary = Color(0xFF91CFF5),
+                        surface = Color(0xFF162333),
+                        primary = Color(0xFF9ED7FF),
+                        onSurface = Color(0xFFF2F7FF),
+                        outline = Color(0xFFB5C7D8),
+                        outlineVariant = Color(0xFF758DA4),
+                        onPrimaryContainer = Color.White,
                         secondary = Color(0xFF70DFCE),
                         tertiary = Color(0xFFFFA874),
                         onSurfaceVariant = Color(0xFFBBD1DC),
@@ -199,7 +248,21 @@ class MainActivity : FragmentActivity() {
         Column(Modifier.fillMaxSize().daylight(light).safeDrawingPadding()) {
             AnimatedContent(
                 targetState = selectedTab,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier =
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(
+                                    listOf(Color.Black, Color.Transparent),
+                                    startY = size.height - 16.dp.toPx(),
+                                    endY = size.height,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
                 transitionSpec = {
                     val direction = if (targetState > initialState) 1 else -1
                     (fadeIn(tween(175, 35)) +
@@ -225,7 +288,7 @@ class MainActivity : FragmentActivity() {
                             Image(
                                 painterResource(R.drawable.icon_mark),
                                 null,
-                                Modifier.size(44.dp).background(Color(0xFF286891), CircleShape),
+                                Modifier.size(44.dp).background(Color(0xFF174F82), CircleShape),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -251,9 +314,9 @@ class MainActivity : FragmentActivity() {
                                         Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
-                                        TextButton({ day -= 7 }) { Text("‹ Week") }
-                                        TextButton({ day = today }) { Text("Today") }
-                                        TextButton({ day += 7 }) { Text("Week ›") }
+                                        FilledTonalButton({ day -= 7 }) { Text("‹ Week") }
+                                        FilledTonalButton({ day = today }) { Text("Today") }
+                                        FilledTonalButton({ day += 7 }) { Text("Week ›") }
                                     }
                                 if (page == 3) Month(history, day) { day = it }
                                 else Week(day) { day = it }
@@ -305,7 +368,7 @@ class MainActivity : FragmentActivity() {
                                                 )
                                         }
                                         if (t.state != "Done" && day <= today)
-                                            TextButton(
+                                            OutlinedButton(
                                                 {
                                                     scope.launch {
                                                         if (t.state == "Missed")
@@ -327,25 +390,71 @@ class MainActivity : FragmentActivity() {
                                 if (page == 0) Heat(history)
                             }
                             1 -> {
-                                Button(add) { Text("New habit") }
-                                habits
-                                    .sortedBy { it.archived }
-                                    .forEach { h ->
-                                        Panel(
-                                            if (h.archived) muted else lilac,
-                                            Modifier.fillMaxWidth()
-                                                .savedPulse(h.id == savedId, savedGlow)
-                                                .clickable { edit(h) },
-                                        ) {
-                                            Caption(if (h.archived) "Archived" else h.kind)
-                                            Title(h.name)
-                                            Text(
-                                                if (h.rule == "Once") h.start.date().toString()
-                                                else "Every ${h.interval} ${h.rule.lowercase()}"
-                                            )
-                                            Caption(h.times.ifEmpty { "Any time" })
+                                if (habits.isEmpty()) Button(add) { Text("New habit") }
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    habits
+                                        .sortedBy { it.archived }
+                                        .forEach { h ->
+                                            Row(
+                                                Modifier.fillMaxWidth()
+                                                    .savedPulse(h.id == savedId, savedGlow)
+                                                    .glass(lilac, RoundedCornerShape(18.dp))
+                                                    .clickable { edit(h) }
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Text(
+                                                    h.symbol(),
+                                                    Modifier.background(
+                                                            lilac.copy(alpha = .09f),
+                                                            CircleShape,
+                                                        )
+                                                        .padding(7.dp),
+                                                    fontSize = 19.sp,
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        h.name,
+                                                        fontSize = 16.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 2,
+                                                        overflow =
+                                                            androidx.compose.ui.text.style
+                                                                .TextOverflow
+                                                                .Ellipsis,
+                                                    )
+                                                    val schedule =
+                                                        when {
+                                                            h.archived -> "Archived"
+                                                            h.rule == "Once" ->
+                                                                h.start.date().toString()
+                                                            h.interval == 1 && h.rule == "Days" ->
+                                                                "Daily"
+                                                            else ->
+                                                                "Every ${h.interval} ${h.rule.lowercase()}"
+                                                        }
+                                                    Text(
+                                                        "$schedule · " +
+                                                            h.times.ifEmpty { "Any time" },
+                                                        fontSize = 13.sp,
+                                                        lineHeight = 18.sp,
+                                                        color = muted,
+                                                        maxLines = 1,
+                                                        overflow =
+                                                            androidx.compose.ui.text.style
+                                                                .TextOverflow
+                                                                .Ellipsis,
+                                                    )
+                                                }
+                                                Icon(
+                                                    Icons.Default.KeyboardArrowRight,
+                                                    null,
+                                                    tint = muted,
+                                                )
+                                            }
                                         }
-                                    }
+                                }
                             }
                             2 -> Streaks(history, counters, dao)
                             4 ->
@@ -358,48 +467,9 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(coal).padding(vertical = 5.dp)) {
-                labels.forEachIndexed { i, label ->
-                    val active = i == selectedTab
-                    val ink by
-                        animateColorAsState(
-                            if (active) lilac else muted,
-                            tween(185),
-                            label = "Tab ink",
-                        )
-                    val lift by
-                        animateFloatAsState(
-                            if (active) 1f else 0f,
-                            spring(dampingRatio = .6f),
-                            label = "Tab lift",
-                        )
-                    Column(
-                        Modifier.weight(1f).heightIn(min = 58.dp).clickable {
-                            selectedTab = i
-                            if (i == 0) day = today
-                        },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            painterResource(icons[i]),
-                            label,
-                            Modifier.size(22.dp).graphicsLayer {
-                                translationY = -3.dp.toPx() * lift
-                                scaleX = 1 + .08f * lift
-                                scaleY = scaleX
-                            },
-                            tint = ink,
-                        )
-                        Text(
-                            label,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            color = ink,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        )
-                    }
-                }
+            FloatingTabs(labels, icons, selectedTab) {
+                selectedTab = it
+                if (it == 0) day = today
             }
         }
         editor?.let { h ->
