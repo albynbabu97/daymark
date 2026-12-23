@@ -30,7 +30,7 @@ internal fun Cabinet(history: History, counters: List<Counter>, share: (Award) -
                     "${milestones.count{it<=(best?.second?:0)}} of 6 milestones · Best ${best?.second?:0} days"
                 )
             }
-            TextButton({ expanded = !expanded }) { Text(if (expanded) "Close" else "Explore") }
+            OutlinedButton({ expanded = !expanded }) { Text(if (expanded) "Close" else "Explore") }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             milestones.forEach { goal ->
@@ -56,11 +56,14 @@ internal fun Cabinet(history: History, counters: List<Counter>, share: (Award) -
                     .sortedByDescending { it.second }
                     .forEach { (name, days) ->
                         Text("$name · $days best")
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             milestones
                                 .filter { it <= days }
                                 .forEach { n ->
-                                    TextButton({ share(Award(name, n.toLong())) }) {
+                                    OutlinedButton({ share(Award(name, n.toLong())) }) {
                                         Text("★ $n days")
                                     }
                                 }

@@ -65,6 +65,32 @@ class LaunchTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun weeklyEditorClearsStatusBarAndFitsAllWeekdays() {
+        with(compose) {
+            onNodeWithContentDescription("Add habit").performClick()
+            mainClock.advanceTimeBy(500)
+            runOnIdle {
+                val bars = android.view.WindowInsets.Type.statusBars()
+                val insets =
+                    android.view.WindowInsets.Builder()
+                        .setInsets(bars, android.graphics.Insets.of(0, 48, 0, 0))
+                        .setVisible(bars, true)
+                        .build()
+                activity.window.decorView.dispatchApplyWindowInsets(insets)
+            }
+            waitForIdle()
+            val close = onNodeWithContentDescription("Close").fetchSemanticsNode()
+            Assert.assertTrue(close.boundsInRoot.top >= 48f)
+            onNodeWithText("Weeks").performScrollTo().performClick()
+            mainClock.advanceTimeBy(500)
+            onNodeWithText("Mo").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Su").assertIsDisplayed().performClick().assertIsOff()
+            onNodeWithText("Save habit").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun createAndComplete() {
         with(compose) {
             onNodeWithText("Consistency").assertExists()
@@ -81,6 +107,10 @@ class LaunchTest {
             waitUntil(10000) {
                 onAllNodesWithText("100% complete").fetchSemanticsNodes().isNotEmpty()
             }
+            onNodeWithText("Hide completed").performScrollTo().performClick()
+            onNode(isToggleable()).assertDoesNotExist()
+            onNodeWithText("Show completed").performClick()
+            onNode(isToggleable()).assertIsOn()
             onNodeWithContentDescription("Streaks").performClick()
             onNodeWithText("Morning walk").assertExists()
             onNodeWithContentDescription("Streaks").assertIsSelected()

@@ -18,11 +18,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -252,7 +248,7 @@ class MainActivity : FragmentActivity() {
             selectedTab = 0
             day = today
         }
-        Column(
+        Box(
             Modifier.fillMaxSize()
                 .daylight(light, now.hour)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
@@ -260,23 +256,13 @@ class MainActivity : FragmentActivity() {
             AnimatedContent(
                 targetState = selectedTab,
                 modifier =
-                    Modifier.weight(1f)
-                        .fillMaxWidth()
+                    Modifier.fillMaxSize()
                         .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                        )
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                Brush.verticalGradient(
-                                    listOf(Color.Black, Color.Transparent),
-                                    startY = size.height - 16.dp.toPx(),
-                                    endY = size.height,
-                                ),
-                                blendMode = BlendMode.DstIn,
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
                             )
-                        },
+                        )
+                        .padding(bottom = tabBarBodyHeight),
                 transitionSpec = {
                     val direction = if (targetState > initialState) 1 else -1
                     (fadeIn(tween(175, 35)) +
@@ -292,7 +278,7 @@ class MainActivity : FragmentActivity() {
                     Column(
                         Modifier.fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 44.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(
@@ -355,7 +341,7 @@ class MainActivity : FragmentActivity() {
                                 if (page == 0) {
                                     SunriseStatus(history, tasks, now, day)
                                     if (tasks.any { it.state == "Done" })
-                                        TextButton({ hide = !hide }) {
+                                        OutlinedButton({ hide = !hide }) {
                                             Text(if (hide) "Show completed" else "Hide completed")
                                         }
                                 }
@@ -582,9 +568,11 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            BottomTabs(labels, icons, selectedTab) {
-                selectedTab = it
-                if (it == 0) day = today
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                BottomTabs(labels, icons, selectedTab) {
+                    selectedTab = it
+                    if (it == 0) day = today
+                }
             }
         }
         editor?.let { h ->

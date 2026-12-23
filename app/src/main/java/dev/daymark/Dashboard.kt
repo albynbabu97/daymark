@@ -69,13 +69,24 @@ fun Modifier.daylight(light: Boolean, hour: Int) = drawBehind {
     wash(.9f, .95f, if (light) Color(0x88B0D7FF) else Color(0x55295481), .95f)
 }
 
+internal val tabBarBodyHeight = 56.dp
+
 @Composable
 fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (Int) -> Unit) {
     val surface = coal
     val accent = lilac
+    val shadowPaint =
+        remember(surface) {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = surface.toArgb()
+            }
+        }
     val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
     Column(Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 5.dp).height(80.dp)) {
+        val centerY = 24.dp
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().padding(top = 5.dp).height(tabBarBodyHeight + centerY)
+        ) {
             // Mirror side insets so the first and last tabs stay equally far from the screen edges.
             val safe = WindowInsets.safeDrawing.asPaddingValues()
             val inset =
@@ -86,7 +97,6 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                 )
             val step = (maxWidth - inset * 2) / labels.size
             val radius = minOf(26.dp, step / 2)
-            val centerY = 24.dp
             val centerX = inset + step * (position + .5f)
             val font =
                 with(androidx.compose.ui.platform.LocalDensity.current) {
@@ -126,7 +136,14 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                         lineTo(0f, h)
                         close()
                     }
-                drawPath(bar, surface)
+                // Cast the shadow from the actual contour, including the moving notch.
+                shadowPaint.setShadowLayer(
+                    5.dp.toPx(),
+                    0f,
+                    -1.dp.toPx(),
+                    if (surface == Color.White) 0x280D263E else 0x55000000,
+                )
+                drawContext.canvas.nativeCanvas.drawPath(bar.asAndroidPath(), shadowPaint)
                 drawCircle(accent, r - 3.dp.toPx(), Offset(x, y))
             }
             Row(Modifier.fillMaxSize().padding(horizontal = inset)) {

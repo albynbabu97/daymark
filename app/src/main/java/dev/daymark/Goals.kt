@@ -247,7 +247,7 @@ fun TaskExtras(t: Task, history: History, dao: Store, haptics: Boolean) {
         }
     }
     if (t.day < history.today && t.state in listOf("Missed", "Frozen")) {
-        TextButton({
+        OutlinedButton({
             scope.launch {
                 if (t.state == "Frozen") dao.remove(t.mark("")) else dao.save(t.mark("Frozen"))
             }

@@ -3,6 +3,7 @@ package dev.daymark
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
@@ -76,7 +78,10 @@ fun Sheet(
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    // Read the host window before the modal consumes its own insets.
+    val topClearance = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 8.dp
     ModalBottomSheet(
+        modifier = Modifier.padding(top = topClearance),
         onDismissRequest = close,
         sheetState = state,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
@@ -325,22 +330,35 @@ fun Editor(
             }
         }
         AnimatedVisibility(data.rule == "Weeks") {
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth()) {
                 listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEachIndexed { i, label ->
                     val key = (i + 1).toString()
                     val on = key in data.weekdays
-                    FilterChip(
-                        on,
-                        {
-                            data =
-                                data.copy(
-                                    weekdays =
-                                        if (on) data.weekdays.replace(key, "")
-                                        else data.weekdays + key
-                                )
-                        },
-                        { Text(label) },
-                    )
+                    Box(
+                        Modifier.weight(1f)
+                            .heightIn(min = 48.dp)
+                            .toggleable(on) {
+                                data =
+                                    data.copy(
+                                        weekdays =
+                                            if (on) data.weekdays.replace(key, "")
+                                            else data.weekdays + key
+                                    )
+                            }
+                            .padding(horizontal = 2.dp, vertical = 5.dp)
+                            .background(if (on) lilac else coal, CircleShape)
+                            .border(1.dp, if (on) lilac else muted.copy(alpha = .7f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            color =
+                                if (on) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
