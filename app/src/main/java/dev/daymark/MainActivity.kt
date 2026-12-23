@@ -208,6 +208,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     fun Home(light: Boolean, changeTheme: (Boolean) -> Unit) {
+        Updates(false)
         val db = database()
         val dao = db.store()
         val scope = rememberCoroutineScope()
@@ -232,6 +233,9 @@ class MainActivity : FragmentActivity() {
         val savedGlow = remember { Animatable(0f) }
         var savedId by remember { mutableStateOf<String?>(null) }
         var editor by remember { mutableStateOf<Habit?>(null) }
+        val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+        var nickname by remember { mutableStateOf(preferences.getString("nickname", "").orEmpty()) }
+        var haptics by remember { mutableStateOf(preferences.getBoolean("haptic", true)) }
         val add = { editor = Habit(name = "", start = day) }
         val edit: (Habit) -> Unit = { editor = it }
         val labels = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
@@ -250,7 +254,7 @@ class MainActivity : FragmentActivity() {
         }
         Column(
             Modifier.fillMaxSize()
-                .daylight(light)
+                .daylight(light, now.hour)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         ) {
             AnimatedContent(
@@ -295,16 +299,18 @@ class MainActivity : FragmentActivity() {
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Image(
-                                painterResource(R.drawable.icon_mark),
-                                null,
-                                Modifier.size(44.dp).background(Color(0xFF174F82), CircleShape),
-                            )
+                            if (page == 0 && day == today) DayPortrait(now.hour, now.minute)
+                            else
+                                Image(
+                                    painterResource(R.drawable.icon_mark),
+                                    null,
+                                    Modifier.size(44.dp).background(Color(0xFF174F82), CircleShape),
+                                )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Caption(day.label("EEEE, MMMM d"), muted)
                                 Text(
-                                    if (page == 0 && day == today) "Today’s habits"
+                                    if (page == 0 && day == today) greeting(now.hour, nickname)
                                     else if (page == 0) "Schedule" else labels[page],
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -330,12 +336,49 @@ class MainActivity : FragmentActivity() {
                                     }
                                 if (page == 3) Month(history, day) { day = it }
                                 else Week(day) { day = it }
-                                val tasks = history.tasks(day)
+                                val tasks =
+                                    history.tasks(day).sortedBy {
+                                        listOf(
+                                                "Morning",
+                                                "Afternoon",
+                                                "Evening",
+                                                "Bedtime",
+                                                "Any time",
+                                            )
+                                            .indexOf(it.group())
+                                    }
                                 if (page == 0) Dashboard(day, tasks, add, edit) { selectedTab = 1 }
                                 Title(if (page == 0) "Schedule" else day.label("EEEE, MMM d"))
                                 if (tasks.isEmpty())
                                     Caption("Nothing scheduled. Add a habit to get started.")
-                                tasks.forEach { t ->
+                                var hide by remember(day) { mutableStateOf(false) }
+                                if (page == 0) {
+                                    SunriseStatus(history, tasks, now, day)
+                                    if (tasks.any { it.state == "Done" })
+                                        TextButton({ hide = !hide }) {
+                                            Text(if (hide) "Show completed" else "Hide completed")
+                                        }
+                                }
+                                val visible = tasks.filterNot { hide && it.state == "Done" }
+                                visible.forEachIndexed { index, t ->
+                                    if (
+                                        page == 0 &&
+                                            visible.getOrNull(index - 1)?.group() != t.group()
+                                    )
+                                        Caption(t.group(), lilac)
+                                    fun complete(checked: Boolean) {
+                                        if (haptics)
+                                            feedback.performHapticFeedback(
+                                                androidx.compose.ui.hapticfeedback
+                                                    .HapticFeedbackType
+                                                    .LongPress
+                                            )
+                                        scope.launch {
+                                            if (checked) dao.save(t.mark("Done"))
+                                            else dao.remove(t.mark(""))
+                                        }
+                                    }
+
                                     Panel(
                                         when (t.state) {
                                             "Done" -> mint
@@ -343,6 +386,29 @@ class MainActivity : FragmentActivity() {
                                             else -> lilac
                                         },
                                         Modifier.fillMaxWidth()
+                                            .then(
+                                                if (day == today && t.state == "Open")
+                                                    Modifier.swipeCheck(
+                                                        t,
+                                                        { complete(true) },
+                                                        {
+                                                            if (
+                                                                t.slot.isNotEmpty() &&
+                                                                    t.slot <=
+                                                                        LocalTime.now()
+                                                                            .toString()
+                                                                            .take(5)
+                                                            ) {
+                                                                snooze(t)
+                                                                toast("Snoozed for 10 minutes")
+                                                            } else
+                                                                toast(
+                                                                    "Snooze is available after an alert is due"
+                                                                )
+                                                        },
+                                                    )
+                                                else Modifier
+                                            )
                                             .animateContentSize(tween(185))
                                             .savedPulse(t.h.id == savedId, savedGlow),
                                     ) {
@@ -369,15 +435,13 @@ class MainActivity : FragmentActivity() {
                                             if (day <= today)
                                                 Checkbox(
                                                     t.state == "Done",
-                                                    { checked ->
-                                                        scope.launch {
-                                                            if (checked) dao.save(t.mark("Done"))
-                                                            else dao.remove(t.mark(""))
-                                                        }
-                                                    },
+                                                    { checked -> complete(checked) },
                                                 )
                                         }
-                                        if (t.state != "Done" && day <= today)
+                                        TaskExtras(t, history, dao, haptics)
+                                        if (
+                                            t.state != "Done" && t.state != "Frozen" && day <= today
+                                        )
                                             OutlinedButton(
                                                 {
                                                     scope.launch {
@@ -402,68 +466,90 @@ class MainActivity : FragmentActivity() {
                             1 -> {
                                 if (habits.isEmpty()) Button(add) { Text("New habit") }
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    habits
-                                        .sortedBy { it.archived }
-                                        .forEach { h ->
-                                            Row(
-                                                Modifier.fillMaxWidth()
-                                                    .savedPulse(h.id == savedId, savedGlow)
-                                                    .glass(lilac, RoundedCornerShape(18.dp))
-                                                    .clickable { edit(h) }
-                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
+                                    val ordered =
+                                        habits.sortedWith(
+                                            compareBy<Habit> { it.archived }.thenBy { it.rank ?: 0 }
+                                        )
+                                    ordered.forEachIndexed { pos, h ->
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .savedPulse(h.id == savedId, savedGlow)
+                                                .glass(lilac, RoundedCornerShape(18.dp))
+                                                .clickable { edit(h) }
+                                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Text(
+                                                h.symbol(),
+                                                Modifier.background(
+                                                        lilac.copy(alpha = .09f),
+                                                        CircleShape,
+                                                    )
+                                                    .padding(7.dp),
+                                                fontSize = 19.sp,
+                                            )
+                                            Column(Modifier.weight(1f)) {
                                                 Text(
-                                                    h.symbol(),
-                                                    Modifier.background(
-                                                            lilac.copy(alpha = .09f),
-                                                            CircleShape,
-                                                        )
-                                                        .padding(7.dp),
-                                                    fontSize = 19.sp,
+                                                    h.name,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 2,
+                                                    overflow =
+                                                        androidx.compose.ui.text.style.TextOverflow
+                                                            .Ellipsis,
                                                 )
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(
-                                                        h.name,
-                                                        fontSize = 16.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 2,
-                                                        overflow =
-                                                            androidx.compose.ui.text.style
-                                                                .TextOverflow
-                                                                .Ellipsis,
-                                                    )
-                                                    val schedule =
-                                                        when {
-                                                            h.archived -> "Archived"
-                                                            h.rule == "Once" ->
-                                                                h.start.date().toString()
-                                                            h.interval == 1 && h.rule == "Days" ->
-                                                                "Daily"
-                                                            else ->
-                                                                "Every ${h.interval} ${h.rule.lowercase()}"
-                                                        }
-                                                    Text(
-                                                        "$schedule · " +
-                                                            h.times.ifEmpty { "Any time" },
-                                                        fontSize = 13.sp,
-                                                        lineHeight = 18.sp,
-                                                        color = muted,
-                                                        maxLines = 1,
-                                                        overflow =
-                                                            androidx.compose.ui.text.style
-                                                                .TextOverflow
-                                                                .Ellipsis,
-                                                    )
-                                                }
-                                                Icon(
-                                                    Icons.Default.KeyboardArrowRight,
-                                                    null,
-                                                    tint = muted,
+                                                val schedule =
+                                                    when {
+                                                        h.archived -> "Archived"
+                                                        h.pausedOn(today) -> "Paused"
+                                                        h.weekly != null ->
+                                                            "${h.weekly} days / week"
+                                                        h.rule == "Once" ->
+                                                            h.start.date().toString()
+                                                        h.interval == 1 && h.rule == "Days" ->
+                                                            "Daily"
+                                                        else ->
+                                                            "Every ${h.interval} ${h.rule.lowercase()}"
+                                                    }
+                                                Text(
+                                                    "$schedule · " + h.times.ifEmpty { "Any time" },
+                                                    fontSize = 13.sp,
+                                                    lineHeight = 18.sp,
+                                                    color = muted,
+                                                    maxLines = 1,
+                                                    overflow =
+                                                        androidx.compose.ui.text.style.TextOverflow
+                                                            .Ellipsis,
                                                 )
                                             }
+                                            if (pos > 0 && ordered[pos - 1].archived == h.archived)
+                                                IconButton({
+                                                    val reordered =
+                                                        ordered.toMutableList().apply {
+                                                            add(pos - 1, removeAt(pos))
+                                                        }
+                                                    scope.launch {
+                                                        db.withTransaction {
+                                                            reordered.forEachIndexed { i, item ->
+                                                                dao.save(item.copy(rank = i))
+                                                            }
+                                                        }
+                                                    }
+                                                }) {
+                                                    Icon(
+                                                        Icons.Default.KeyboardArrowUp,
+                                                        "Move ${h.name} up",
+                                                        tint = lilac,
+                                                    )
+                                                }
+                                            Icon(
+                                                Icons.Default.KeyboardArrowRight,
+                                                null,
+                                                tint = muted,
+                                            )
                                         }
+                                    }
                                 }
                             }
                             2 -> Streaks(history, counters, dao)
@@ -472,7 +558,26 @@ class MainActivity : FragmentActivity() {
                                     day = it
                                     selectedTab = 3
                                 }
-                            5 -> Settings(light, changeTheme, history, now)
+                            5 -> {
+                                Settings(light, changeTheme, history, now)
+                                Panel(lilac, Modifier.fillMaxWidth()) {
+                                    Title("Personal touches")
+                                    Field("Greeting name", nickname) {
+                                        nickname = it.take(28)
+                                        preferences.edit().putString("nickname", nickname).apply()
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Check-in haptics", Modifier.weight(1f))
+                                        Switch(
+                                            haptics,
+                                            {
+                                                haptics = it
+                                                preferences.edit().putBoolean("haptic", it).apply()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -485,6 +590,7 @@ class MainActivity : FragmentActivity() {
         editor?.let { h ->
             Editor(
                 h,
+                history,
                 habits.any { it.id == h.id },
                 { editor = null },
                 { updated ->
@@ -500,7 +606,11 @@ class MainActivity : FragmentActivity() {
                         savedGlow.animateTo(0f, tween(500))
                         savedId = null
                     }
-                    if (updated.times.isNotEmpty() && Build.VERSION.SDK_INT >= 33)
+                    if (
+                        (updated.times.isNotEmpty() ||
+                            updated.stock != null ||
+                            updated.expiry != null) && Build.VERSION.SDK_INT >= 33
+                    )
                         permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     editor = null
                 },

@@ -37,7 +37,7 @@ fun Long.date(): LocalDate = LocalDate.ofEpochDay(this)
 
 fun Long.label(pattern: String) = date().format(DateTimeFormatter.ofPattern(pattern))
 
-fun Modifier.daylight(light: Boolean) = drawBehind {
+fun Modifier.daylight(light: Boolean, hour: Int) = drawBehind {
     val w = size.width
     val h = size.height
     val base =
@@ -49,7 +49,22 @@ fun Modifier.daylight(light: Boolean) = drawBehind {
             Brush.radialGradient(listOf(tone, tone.copy(alpha = 0f)), Offset(w * x, h * y), r * w)
         )
     }
-    wash(.95f, .05f, if (light) Color(0x997CDCCC) else Color(0x66307580), .8f)
+    val glow =
+        when (hour) {
+            in 5..11 -> if (light) Color(0xFFFFDDA2) else Color(0x885F4732)
+            in 12..16 -> if (light) Color(0x997CDCCC) else Color(0x66307580)
+            in 17..20 -> if (light) Color(0xFFFFBBA9) else Color(0x995D3357)
+            else -> if (light) Color(0xFFB7C6F3) else Color(0x99443E97)
+        }
+    wash(.92f, .03f, glow, .96f)
+    if (hour >= 21 || hour < 5)
+        repeat(44) { i ->
+            drawCircle(
+                Color.White.copy(alpha = .45f),
+                1.dp.toPx(),
+                Offset(w * ((i * 37) % 101) / 101, h * ((i * i * 11) % 97) / 310),
+            )
+        }
     wash(.05f, .45f, if (light) Color(0x66BEB4FF) else Color(0x553B438B), .85f)
     wash(.9f, .95f, if (light) Color(0x88B0D7FF) else Color(0x55295481), .95f)
 }
@@ -248,6 +263,11 @@ fun Week(day: Long, select: (Long) -> Unit) {
 }
 
 fun Habit.symbol(): String {
+    symbolOverride
+        ?.takeIf { it.isNotBlank() }
+        ?.let {
+            return it
+        }
     val title = name.lowercase()
     return when {
         kind == "Skincare" -> "🧴"
@@ -343,17 +363,25 @@ fun Dashboard(
     }
     val done = tasks.count { it.state == "Done" }
     val next =
-        tasks.firstOrNull {
-            it.state == "Open" &&
-                it.slot.isNotEmpty() &&
-                (day != LocalDate.now().toEpochDay() ||
-                    it.slot >= LocalTime.now().toString().take(5))
-        }
+        tasks
+            .sortedBy { it.slot }
+            .firstOrNull {
+                it.state == "Open" &&
+                    it.slot.isNotEmpty() &&
+                    (day != LocalDate.now().toEpochDay() ||
+                        it.slot >= LocalTime.now().toString().take(5))
+            }
     val blue = lilac
     val fraction by animateFloatAsState(tasks.percent() / 100f, tween(550), label = "Day progress")
     Panel(blue, Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.nav_insights), null, Modifier.size(21.dp), tint = blue)
+            CircularProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.size(25.dp),
+                color = blue,
+                trackColor = blue.copy(alpha = .16f),
+                strokeWidth = 4.dp,
+            )
             Spacer(Modifier.width(9.dp))
             Title("Daily progress")
             Spacer(Modifier.weight(1f))
@@ -550,5 +578,69 @@ fun Month(history: History, day: Long, select: (Long) -> Unit) {
             }
         }
         Caption("Solid · complete    Striped · missed    Dot · scheduled")
+    }
+}
+
+// The same horizon as the unlock screen, with the sun following local time.
+@Composable
+fun DayPortrait(hour: Int, minute: Int) {
+    val night = hour !in 5..20
+    val fraction = ((hour + minute / 60f - 5) / 16f).coerceIn(0f, 1f)
+    val altitude by
+        animateFloatAsState(
+            if (night) .4f else kotlin.math.sin(fraction * Math.PI).toFloat(),
+            tween(950),
+            label = "Sun height",
+        )
+    val top by
+        animateColorAsState(
+            when (hour) {
+                in 5..11 -> Color(0xFF649ACD)
+                in 12..16 -> Color(0xFF1479B2)
+                in 17..20 -> Color(0xFF62569C)
+                else -> Color(0xFF101E48)
+            },
+            tween(1100),
+            label = "Sky",
+        )
+    val horizon =
+        when (hour) {
+            in 5..11 -> Color(0xFFFFD99D)
+            in 12..16 -> Color(0xFFB2EAE4)
+            in 17..20 -> Color(0xFFFF9C68)
+            else -> Color(0xFF5988B8)
+        }
+    Canvas(Modifier.size(46.dp).clip(CircleShape)) {
+        val w = size.width
+        drawRect(Brush.verticalGradient(listOf(top, horizon), endY = w * .76f))
+        if (night)
+            repeat(12) { i ->
+                drawCircle(
+                    Color.White.copy(alpha = .72f),
+                    w * .011f,
+                    Offset(w * ((i * 23) % 91) / 100, w * ((i * i * 13) % 45) / 100),
+                )
+            }
+        val p =
+            Offset(w * (if (night) .62f else .32f + .36f * fraction), w * (.57f - .31f * altitude))
+        val orb = if (night) Color(0xFFFFFBE7) else Color(0xFFFFF3BB)
+        drawCircle(
+            Brush.radialGradient(listOf(orb.copy(alpha = .6f), Color.Transparent), p, w * .39f),
+            w * .39f,
+            p,
+        )
+        drawCircle(orb, w * .148f, p)
+        for (i in 0..2) {
+            val y = w * (.54f + i * .105f)
+            val ridge =
+                Path().apply {
+                    moveTo(0f, y)
+                    cubicTo(.22f * w, y - w * .16f, .44f * w, y + w * .29f, w, y - w * .1f)
+                    lineTo(w, w)
+                    lineTo(0f, w)
+                    close()
+                }
+            drawPath(ridge, listOf(Color(0xAA5684AB), Color(0xFF28567B), Color(0xFF102E51))[i])
+        }
     }
 }

@@ -8,6 +8,32 @@ Offline-first habits and reminders for Android 8 and up. Kotlin, Material 3, Com
 
 Open [Releases](https://github.com/albynbabu97/daymark/releases) on Android. Choose a stable version, download the Daymark APK, open it and allow installations from that browser or file manager when Android asks. You can turn this permission off after installation. For upgrades, install the newer stable APK over the existing one. Keep the same signing key and package ID (`dev.daymark`). Back up before updating. Uninstalling erases local data.
 
+## Daymark 2.2
+
+### Getting updates
+
+Install the signed 2.2 APK over your existing stable version once. From then on, Daymark checks the public GitHub Releases endpoint when Home opens, at most once per day after a successful check. Turn off **Check GitHub daily** or use **Check for updates** in Settings. Checks send no habit data or backups. GitHub receives a normal network request, including your IP address.
+
+Tap Update and allow **Install unknown apps** for Daymark if Android asks. Daymark downloads the APK from this repository into its private cache. It checks the package name, version, higher build number and signing certificate against the installed app. Android asks for final installation approval. You can revoke install access afterward. Updates require the stable package and the same signing key. Changing the GitHub repository or APK naming convention requires updating the checker.
+
+### Goals and routines
+
+![Morning, afternoon, evening and night greeting samples](docs/greetings.png)
+
+- In the editor, expand **Goals, routine & icon**. Choose a target per check-in, unit and emoji. Tap **Set amount** to enter an exact total, use the + and − controls, or check the box to complete the entire target. The notification and quick widget also complete the entire check-in.
+- For flexible schedules, set **Days per week** from 1 to 7 with a daily schedule and at most one alert. A week runs Monday through Sunday. The remaining dates become rest days after reaching the goal. Misses count when there are too few remaining dates. Streaks count completed days.
+- Today groups habits by alert time unless you choose a routine. Use the up arrow in Habits to move a row up. Swipe an open item right to complete or left after its alert time to snooze ten minutes. Enable repeat alerts per habit for 30-minute reminders until check-in or midnight. Android may delay these in battery-saving modes.
+- **Pause from today** and save to suspend a habit. Resume in the same editor. Paused dates stay out of the schedule. On a missed date in Calendar, **Freeze streak** preserves the run without adding a day or marking the item complete. Freezes are reversible and don't increase adherence.
+- Settings lets you change your greeting name and check-in haptics. The sky follows device time without location or weather access.
+
+### Progress and care
+
+- Open Streaks → Achievement cabinet to share milestones at 7, 14, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
+- Insights compares rolling 7-day and 30-day periods. Select a habit in Weekly report to filter the report and consistency heatmap. Check-in time analysis uses recorded completion timestamps. Backdated and legacy completions have no recorded time.
+- For skincare, enter your product, routine and comma-separated steps. For supplements, record dosage in the instructions and choose meal timing. Each completed slot consumes **one use**, regardless of the numeric target. Edit Uses left when restocking. The default refill threshold is three uses. Expiry alerts cover the final week and expiry date. Enable notifications for these alerts.
+- Usage history shows up to ten recent logged uses from the last 30 days. Same-day supplement warnings are based on existing entries for that habit. They cannot determine a safe dose.
+- The Room migration preserves version 1 records. JSON and Drive restore accept both the old and new formats. Make a backup before upgrading. Older app versions cannot read the new format.
+
 ## Daily use
 
 - Tap + to create a habit. Choose a category and add product steps or dosage notes. Use 24-hour alert times separated by commas. Each time has its own check-in. Empty times give one untimed check-in.

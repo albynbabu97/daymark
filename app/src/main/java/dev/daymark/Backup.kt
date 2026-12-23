@@ -30,34 +30,52 @@ private data class Snapshot(
     val counters: List<Counter>,
 )
 
-private suspend fun Context.snapshot(): String {
+internal suspend fun Context.snapshot(): String {
     val db = database()
     val dao = db.store()
     return db.withTransaction {
         Gson()
-            .toJson(Snapshot(1, dao.habits().first(), dao.marks().first(), dao.counters().first()))
+            .toJson(Snapshot(2, dao.habits().first(), dao.marks().first(), dao.counters().first()))
     }
 }
 
-private suspend fun Context.restore(json: String) {
+internal suspend fun Context.restore(json: String) {
     val data = Gson().fromJson(json, Snapshot::class.java)
-    require(data.version == 1)
+    require(data.version in 1..2)
     val today = LocalDate.now().toEpochDay()
     val min = LocalDate.of(1900, 1, 1).toEpochDay()
     val max = LocalDate.of(9999, 12, 31).toEpochDay()
     val ids = data.habits.map { it.id }.toSet()
     require(ids.size == data.habits.size)
     data.habits.forEach { h ->
+        require(
+            h.goal in 1..1000000 && (h.weekly == null || (h.weekly in 1..7 && h.slots().size == 1))
+        )
         require(h.interval in 1..99 && h.start in min..max && h.name.isNotBlank())
+        require(h.expiry == null || h.expiry in min..max)
+        require(h.stock == null || h.stock in 0..1000000)
+        require(h.baseline == null || h.baseline in 0..10000000)
+        require(
+            h.paused == null ||
+                h.paused.split(",").all { span ->
+                    span.substringBefore(":").toLongOrNull()?.let { it in min..max } == true &&
+                        (span.endsWith(":") ||
+                            span.substringAfter(":").toLongOrNull()?.let { it in min..max } == true)
+                }
+        )
         require(h.end == null || h.end in h.start..max)
         require(h.rule in listOf("Days", "Weeks", "Months", "Once"))
         require(
-            h.slots().all { it.isEmpty() || it.length == 5 && LocalTime.parse(it).toString() == it }
+            h.times.isEmpty() ||
+                h.slots().all { it.length == 5 && LocalTime.parse(it).toString() == it }
         )
     }
     require(
         data.marks.all {
-            it.habit in ids && it.status in listOf("Done", "Missed") && it.day in min..max
+            it.habit in ids &&
+                it.status in listOf("Done", "Missed", "Partial", "Frozen") &&
+                (it.amount == null || it.amount in 0..1000000) &&
+                it.day in min..max
         }
     )
     require(data.counters.all { it.since in min..today && it.name.isNotBlank() })
@@ -304,6 +322,7 @@ fun MainActivity.Settings(
             OutlinedButton({ restore = "Drive" }) { Text("Restore latest from Drive") }
         }
     }
+    Updates(true)
     if (restore != "")
         Sheet("Replace all data?", { restore = "" }) {
             Text("This overwrites your habits, streaks and check-ins with the $restore backup.")

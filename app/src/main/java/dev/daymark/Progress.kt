@@ -113,6 +113,7 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
                 }
         }
     }
+    Cabinet(history, counters) { award = it }
     Title("Habit streaks")
     Caption("Complete every check-in on a scheduled day. Rest days keep your run intact.")
     history.habits
@@ -236,7 +237,7 @@ fun Insights(history: History, open: (Long) -> Unit) {
                     )
                 }
         }
-    Heat(history)
+    Trends(history)
     Title("Missed check-ins")
     if (missed.isEmpty()) Caption("No misses in this period.")
     missed

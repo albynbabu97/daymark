@@ -197,6 +197,7 @@ fun DateControl(
 @Composable
 fun Editor(
     h: Habit,
+    history: History,
     existing: Boolean,
     close: () -> Unit,
     save: (Habit) -> Unit,
@@ -234,6 +235,9 @@ fun Editor(
                             .distinct()
                             .sorted()
                             .joinToString(",")
+                require(
+                    data.weekly == null || (data.rule == "Days" && n == 1 && !slots.contains(","))
+                )
                 data.copy(
                     name = data.name.trim(),
                     start = from,
@@ -342,6 +346,7 @@ fun Editor(
         }
         Field("Alerts • 08:00, 20:00", data.times) { data = data.copy(times = it) }
         Caption("Use 24-hour times. Leave blank for one untimed check-in.")
+        GoalEditor(data, history) { data = it }
         if (result == null)
             Caption("Check dates, repeat interval, weekdays and alert times.", orange)
         if (existing)

@@ -77,16 +77,26 @@ internal fun fireBitmap(days: Long?): Bitmap {
     return bitmap
 }
 
-internal fun awardBitmap(award: Award, showName: Boolean, story: Boolean, night: Boolean): Bitmap {
+internal fun awardBitmap(
+    award: Award,
+    showName: Boolean,
+    story: Boolean,
+    night: Boolean,
+    amber: Boolean = false,
+): Bitmap {
     val height = if (story) 1920 else 1350
     val bitmap = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
     val c = Canvas(bitmap)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     val ink = if (night) Color.WHITE else Color.rgb(13, 52, 79)
     val blue = if (night) Color.rgb(170, 220, 246) else Color.rgb(35, 100, 142)
-    val sea = Color.rgb(25, 83, 120)
-    val sky = if (night) Color.rgb(6, 25, 47) else Color.rgb(202, 232, 245)
-    val mist = if (night) Color.rgb(51, 106, 138) else Color.rgb(249, 253, 255)
+    val sea = if (amber) Color.rgb(105, 50, 29) else Color.rgb(25, 83, 120)
+    val sky =
+        if (amber) Color.rgb(255, 211, 137)
+        else if (night) Color.rgb(6, 25, 47) else Color.rgb(202, 232, 245)
+    val mist =
+        if (amber) Color.rgb(255, 248, 226)
+        else if (night) Color.rgb(51, 106, 138) else Color.rgb(249, 253, 255)
     val gold = Color.rgb(255, 201, 103)
     val top = (height - 1350) / 2f
     p.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), sky, mist, Shader.TileMode.CLAMP)
@@ -227,12 +237,17 @@ internal fun AwardSheet(award: Award, close: () -> Unit) {
     var showName by remember { mutableStateOf(false) }
     var story by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    val night = coal != androidx.compose.ui.graphics.Color.White
+
+    val defaultNight = coal != androidx.compose.ui.graphics.Color.White
+    var theme by remember { mutableStateOf(if (defaultNight) "Midnight" else "Daylight") }
+    val night = theme == "Midnight"
     val image by
-        key(award, story, showName, night) {
+        key(award, story, showName, theme) {
             produceState<Bitmap?>(null) {
                 value =
-                    withContext(Dispatchers.Default) { awardBitmap(award, showName, story, night) }
+                    withContext(Dispatchers.Default) {
+                        awardBitmap(award, showName, story, night, theme == "Gold")
+                    }
             }
         }
     Sheet(
@@ -277,6 +292,7 @@ internal fun AwardSheet(award: Award, close: () -> Unit) {
                 )
             } ?: CircularProgressIndicator()
         }
+        Choices(listOf("Daylight", "Midnight", "Gold"), theme) { theme = it }
         Choices(listOf("Post", "Story"), if (story) "Story" else "Post") { story = it == "Story" }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Include streak name", Modifier.weight(1f))
