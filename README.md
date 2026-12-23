@@ -30,6 +30,8 @@ Open Streaks and tap the share icon on a habit or manual streak with at least on
 
 ![Habit rows in both themes, missed check-ins and Settings](docs/themes.png)
 
+Screenshots and screen recording are available even with biometric lock enabled. On Android 13 and newer, Daymark hides the recent-apps thumbnail when biometric lock is enabled. Older versions may show an app preview.
+
 Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. All modes lock on screen-off and require authentication on a fresh launch. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)

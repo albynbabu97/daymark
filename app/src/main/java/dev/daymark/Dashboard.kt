@@ -55,121 +55,128 @@ fun Modifier.daylight(light: Boolean) = drawBehind {
 }
 
 @Composable
-fun FloatingTabs(labels: List<String>, icons: List<Int>, current: Int, select: (Int) -> Unit) {
+fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (Int) -> Unit) {
     val surface = coal
     val accent = lilac
     val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(80.dp)
-    ) {
-        // Reserve space beyond the first and last tab for the outer corner and shoulder.
-        val inset = 13.dp
-        val step = (maxWidth - inset * 2) / labels.size
-        val radius = minOf(26.dp, step / 2)
-        val centerY = 24.dp
-        val centerX = inset + step * (position + .5f)
-        val font =
-            with(androidx.compose.ui.platform.LocalDensity.current) {
-                minOf(10.sp.toDp(), step * .19f).toSp()
-            }
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val x =
-                if (layoutDirection == LayoutDirection.Ltr) centerX.toPx() else w - centerX.toPx()
-            val y = centerY.toPx()
-            val r = radius.toPx()
-            val shoulder = 7.dp.toPx()
-            // The shoulder circles touch the notch externally and the top edge horizontally.
-            val dx = kotlin.math.sqrt(r * r + 2 * r * shoulder)
-            val angle = Math.toDegrees(kotlin.math.atan2(shoulder, dx).toDouble()).toFloat()
-            val corner = minOf(17.dp.toPx(), x - dx, w - x - dx)
-            val base = 18.dp.toPx()
-            val bar =
-                Path().apply {
-                    moveTo(0f, y + corner)
-                    quadraticTo(0f, y, corner, y)
-                    lineTo(x - dx, y)
-                    arcTo(Rect(Offset(x - dx, y + shoulder), shoulder), -90f, 90f - angle, false)
-                    arcTo(Rect(Offset(x, y), r), 180f - angle, 2 * angle - 180f, false)
-                    arcTo(
-                        Rect(Offset(x + dx, y + shoulder), shoulder),
-                        180f + angle,
-                        90f - angle,
-                        false,
-                    )
-                    lineTo(w - corner, y)
-                    quadraticTo(w, y, w, y + corner)
-                    lineTo(w, h - base)
-                    quadraticTo(w, h, w - base, h)
-                    lineTo(base, h)
-                    quadraticTo(0f, h, 0f, h - base)
-                    close()
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 5.dp).height(80.dp)) {
+            // Mirror side insets so the first and last tabs stay equally far from the screen edges.
+            val safe = WindowInsets.safeDrawing.asPaddingValues()
+            val inset =
+                maxOf(
+                    10.dp,
+                    safe.calculateStartPadding(LayoutDirection.Ltr),
+                    safe.calculateEndPadding(LayoutDirection.Ltr),
+                )
+            val step = (maxWidth - inset * 2) / labels.size
+            val radius = minOf(26.dp, step / 2)
+            val centerY = 24.dp
+            val centerX = inset + step * (position + .5f)
+            val font =
+                with(androidx.compose.ui.platform.LocalDensity.current) {
+                    minOf(10.sp.toDp(), step * .19f).toSp()
                 }
-            drawPath(bar, surface)
-            drawPath(
-                bar,
-                accent.copy(alpha = .16f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-            )
-            drawCircle(accent, r - 3.dp.toPx(), Offset(x, y))
-        }
-        Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
-            labels.forEachIndexed { i, label ->
-                val active = i == current
-                Box(
-                    Modifier.weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(16.dp))
-                        .semantics {
-                            selected = active
-                            contentDescription = label
-                        }
-                        .clickable(role = Role.Tab) { select(i) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (active) {
-                        Text(
-                            label,
-                            Modifier.offset(y = 23.dp),
-                            maxLines = 1,
-                            fontSize = font,
-                            lineHeight = font * 1.15f,
-                            color = accent,
-                            fontWeight = FontWeight.SemiBold,
+            Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val x =
+                    if (layoutDirection == LayoutDirection.Ltr) centerX.toPx()
+                    else w - centerX.toPx()
+                val y = centerY.toPx()
+                val r = radius.toPx()
+                val shoulder = 7.dp.toPx()
+                // The shoulder circles touch the notch externally and the top edge horizontally.
+                val dx = kotlin.math.sqrt(r * r + 2 * r * shoulder)
+                val angle = Math.toDegrees(kotlin.math.atan2(shoulder, dx).toDouble()).toFloat()
+                val bar =
+                    Path().apply {
+                        moveTo(0f, y)
+                        lineTo(x - dx, y)
+                        arcTo(
+                            Rect(Offset(x - dx, y + shoulder), shoulder),
+                            -90f,
+                            90f - angle,
+                            false,
                         )
-                    } else
-                        Column(
-                            Modifier.offset(y = 12.dp).graphicsLayer {
-                                alpha = kotlin.math.abs(position - i).coerceIn(0f, 1f)
-                            },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                painterResource(icons[i]),
-                                null,
-                                Modifier.size(20.dp),
-                                tint = muted,
-                            )
-                            Spacer(Modifier.height(2.dp))
+                        arcTo(Rect(Offset(x, y), r), 180f - angle, 2 * angle - 180f, false)
+                        arcTo(
+                            Rect(Offset(x + dx, y + shoulder), shoulder),
+                            180f + angle,
+                            90f - angle,
+                            false,
+                        )
+                        lineTo(w, y)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
+                drawPath(bar, surface)
+                drawCircle(accent, r - 3.dp.toPx(), Offset(x, y))
+            }
+            Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
+                labels.forEachIndexed { i, label ->
+                    val active = i == current
+                    Box(
+                        Modifier.weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(16.dp))
+                            .semantics {
+                                selected = active
+                                contentDescription = label
+                            }
+                            .clickable(role = Role.Tab) { select(i) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (active) {
                             Text(
                                 label,
+                                Modifier.offset(y = 23.dp),
                                 maxLines = 1,
                                 fontSize = font,
                                 lineHeight = font * 1.15f,
-                                color = muted,
-                                fontWeight = FontWeight.Medium,
+                                color = accent,
+                                fontWeight = FontWeight.SemiBold,
                             )
-                        }
+                        } else
+                            Column(
+                                Modifier.offset(y = 12.dp).graphicsLayer {
+                                    alpha = kotlin.math.abs(position - i).coerceIn(0f, 1f)
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    painterResource(icons[i]),
+                                    null,
+                                    Modifier.size(20.dp),
+                                    tint = muted,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    label,
+                                    maxLines = 1,
+                                    fontSize = font,
+                                    lineHeight = font * 1.15f,
+                                    color = muted,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                    }
                 }
             }
+            val iconSize = minOf(24.dp, radius)
+            Icon(
+                painterResource(icons[current]),
+                null,
+                Modifier.offset(x = centerX - iconSize / 2, y = centerY - iconSize / 2)
+                    .size(iconSize),
+                tint = MaterialTheme.colorScheme.onPrimary,
+            )
         }
-        val iconSize = minOf(24.dp, radius)
-        Icon(
-            painterResource(icons[current]),
-            null,
-            Modifier.offset(x = centerX - iconSize / 2, y = centerY - iconSize / 2).size(iconSize),
-            tint = MaterialTheme.colorScheme.onPrimary,
+        Spacer(
+            Modifier.fillMaxWidth()
+                .background(surface)
+                .windowInsetsBottomHeight(WindowInsets.safeDrawing)
         )
     }
 }

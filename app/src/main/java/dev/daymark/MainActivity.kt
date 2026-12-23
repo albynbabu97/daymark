@@ -3,7 +3,6 @@ package dev.daymark
 import android.app.KeyguardManager
 import android.content.*
 import android.os.*
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
@@ -116,6 +115,10 @@ class MainActivity : FragmentActivity() {
         super.onDestroy()
     }
 
+    fun updateRecentsPrivacy() {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!locked)
+    }
+
     override fun onCreate(state: Bundle?) {
         backups.reading = state?.getBoolean("reading") ?: false
         super.onCreate(state)
@@ -127,7 +130,7 @@ class MainActivity : FragmentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         access = !locked
-        if (locked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        updateRecentsPrivacy()
         selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
         setContent {
             var light by remember { mutableStateOf(preferences.getBoolean("light", true)) }
@@ -245,12 +248,19 @@ class MainActivity : FragmentActivity() {
             selectedTab = 0
             day = today
         }
-        Column(Modifier.fillMaxSize().daylight(light).safeDrawingPadding()) {
+        Column(
+            Modifier.fillMaxSize()
+                .daylight(light)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        ) {
             AnimatedContent(
                 targetState = selectedTab,
                 modifier =
                     Modifier.weight(1f)
                         .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        )
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
@@ -467,7 +477,7 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            FloatingTabs(labels, icons, selectedTab) {
+            BottomTabs(labels, icons, selectedTab) {
                 selectedTab = it
                 if (it == 0) day = today
             }

@@ -16,6 +16,24 @@ class LaunchTest {
 
     @Test
     @Config(qualifiers = "w320dp-h480dp-mdpi")
+    fun tabsStayCenteredWhileScrolling() {
+        with(compose) {
+            val tabs = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
+            fun bounds() =
+                tabs.map { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            val before = bounds()
+            val width = onRoot().fetchSemanticsNode().boundsInRoot.width
+            for ((left, right) in before.zip(before.reversed())) {
+                Assert.assertEquals(width, left.center.x + right.center.x, 1f)
+                Assert.assertEquals(before.first().center.y, left.center.y, 1f)
+            }
+            onNodeWithText("Consistency").performScrollTo().assertIsDisplayed()
+            Assert.assertEquals(before, bounds())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-mdpi")
     fun allTabsKeepLabelsWhenSelected() {
         with(compose) {
             val tabs = listOf("Today", "Habits", "Streaks", "Calendar", "Insights", "Settings")
@@ -25,8 +43,7 @@ class LaunchTest {
                 for (name in tabs) {
                     val tab = onNodeWithContentDescription(name).assertIsDisplayed()
                     tab.assert(hasText(name))
-                    if (active == name) tab.assertIsSelected()
-                    else tab.assertIsNotSelected()
+                    if (active == name) tab.assertIsSelected() else tab.assertIsNotSelected()
                 }
             }
         }

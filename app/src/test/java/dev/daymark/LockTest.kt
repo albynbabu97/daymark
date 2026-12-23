@@ -14,7 +14,7 @@ class LockTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun secureOnLaunch() {
+    fun biometricGateAllowsScreenshots() {
         val prefs = ui.activity.preferences
         try {
             prefs.edit().putBoolean("lock", true).commit()
@@ -28,7 +28,7 @@ class LockTest {
                 ui.onNodeWithContentDescription("Add habit").assertDoesNotExist()
                 Assert.assertTrue(
                     ui.activity.window.attributes.flags and
-                        WindowManager.LayoutParams.FLAG_SECURE != 0
+                        WindowManager.LayoutParams.FLAG_SECURE == 0
                 )
             }
         } finally {

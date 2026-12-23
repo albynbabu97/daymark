@@ -3,7 +3,6 @@ package dev.daymark
 import android.app.NotificationManager
 import android.content.*
 import android.net.Uri
-import android.view.WindowManager
 import androidx.activity.result.*
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
@@ -262,8 +261,7 @@ fun MainActivity.Settings(
             authenticate {
                 lock = !lock
                 preferences.edit().putBoolean("lock", lock).apply()
-                if (lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                updateRecentsPrivacy()
                 getSystemService(NotificationManager::class.java).cancelAll()
                 lifecycleScope.launch(Dispatchers.IO) { refresh(history()) }
             }
