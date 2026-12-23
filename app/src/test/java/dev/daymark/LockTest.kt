@@ -52,6 +52,7 @@ class LockTest {
         val prefs = ui.activity.preferences
         try {
             // Simulate enabling protection during an authenticated session.
+            ui.runOnIdle { ui.activity.session.authenticated.value = true }
             prefs.edit().putBoolean("lock", true).commit()
             ui.onNodeWithContentDescription("Settings").performClick()
             ui.onNodeWithText("1 minute").performScrollTo().performClick()
@@ -66,6 +67,9 @@ class LockTest {
             ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             ui.onNodeWithText("Privacy").assertExists()
+            ui.activityRule.scenario.recreate()
+            ui.onNodeWithText("Unlock Daymark").assertDoesNotExist()
+            ui.onNodeWithText("Consistency").assertExists()
             ui.runOnIdle {
                 ui.activity.sendBroadcast(
                     android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF)

@@ -208,7 +208,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
         Spacer(
             Modifier.fillMaxWidth()
                 .background(surface)
-                .windowInsetsBottomHeight(WindowInsets.safeDrawing)
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
         )
     }
 }

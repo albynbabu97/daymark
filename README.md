@@ -28,8 +28,9 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 
 ### Progress and care
 
-- Open Streaks → Achievement cabinet to share milestones at 7, 14, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
-- Insights compares rolling 7-day and 30-day periods. Select a habit in Weekly report to filter the report and consistency heatmap. Check-in time analysis uses recorded completion timestamps. Backdated and legacy completions have no recorded time.
+- Back returns to Today from another tab or date. On Today, press Back twice within two seconds to exit. Exiting ends the unlocked session.
+- Open Streaks → Achievement cabinet → Explore and select a milestone to see eligible streaks. Share milestones at 7, 14, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
+- Insights compares the last seven days with the previous seven. Expand Monthly trends for 30-day comparisons or open Usage history for individual entries. Select a habit in Weekly report to filter the report and consistency heatmap. Check-in time analysis uses recorded completion timestamps. Backdated and legacy completions have no recorded time.
 - For skincare, enter your product, routine and comma-separated steps. For supplements, record dosage in the instructions and choose meal timing. Each completed slot consumes **one use**, regardless of the numeric target. Edit Uses left when restocking. The default refill threshold is three uses. Expiry alerts cover the final week and expiry date. Enable notifications for these alerts.
 - Usage history shows up to ten recent logged uses from the last 30 days. Same-day supplement warnings are based on existing entries for that habit. They cannot determine a safe dose.
 - The Room migration preserves version 1 records. JSON and Drive restore accept both the old and new formats. Make a backup before upgrading. Older app versions cannot read the new format.
@@ -49,6 +50,8 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 ![Compact Streaks in both themes](docs/streaks.png)
 
 Open Streaks and tap the share icon on a habit or manual streak with at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
+![Streaks, milestones, weekly report and usage history](docs/reports.png)
+
 
 ![Sample light post and dark story](docs/awards.png)
 
@@ -58,7 +61,7 @@ Open Streaks and tap the share icon on a habit or manual streak with at least on
 
 Screenshots and screen recording are available even with biometric lock enabled. On Android 13 and newer, Daymark hides the recent-apps thumbnail when biometric lock is enabled. Older versions may show an app preview.
 
-Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. All modes lock on screen-off and require authentication on a fresh launch. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
+Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. The session survives activity recreation in the same process. All modes lock on screen-off, deliberate exit or a fresh process start. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)
 

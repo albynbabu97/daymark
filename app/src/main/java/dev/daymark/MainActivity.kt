@@ -1,6 +1,5 @@
 package dev.daymark
 
-import android.app.KeyguardManager
 import android.content.*
 import android.os.*
 import android.widget.Toast
@@ -23,7 +22,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.room.withTransaction
@@ -32,7 +30,11 @@ import kotlinx.coroutines.*
 
 class MainActivity : FragmentActivity() {
     val backups = Backups(this)
-    private var access by mutableStateOf(false)
+    internal val session
+        get() = application as DaymarkApp
+
+    private val exitPresses = ExitPresses()
+    private var exitHint: Toast? = null
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             if (!it) toast("Enable notifications in Android Settings for reminders")
@@ -78,37 +80,16 @@ class MainActivity : FragmentActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    private var departedAt: Long? = null
-    private val screenOff =
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (locked && intent.action == Intent.ACTION_SCREEN_OFF) access = false
-            }
-        }
-
     override fun onStart() {
+        session.returning()
         super.onStart()
-        val elapsed = departedAt?.let { SystemClock.elapsedRealtime() - it }
-        if (
-            locked &&
-                (getSystemService(KeyguardManager::class.java).isDeviceLocked ||
-                    (elapsed != null && autoLock.expired(elapsed)))
-        )
-            access = false
-        departedAt = null
     }
 
     override fun onStop() {
-        if (locked) {
-            departedAt = SystemClock.elapsedRealtime()
-            if (autoLock == AutoLock.IMMEDIATE) access = false
-        }
+        exitPresses.reset()
+        exitHint?.cancel()
+        if (!isChangingConfigurations) session.leaving()
         super.onStop()
-    }
-
-    override fun onDestroy() {
-        unregisterReceiver(screenOff)
-        super.onDestroy()
     }
 
     fun updateRecentsPrivacy() {
@@ -119,13 +100,6 @@ class MainActivity : FragmentActivity() {
         backups.reading = state?.getBoolean("reading") ?: false
         super.onCreate(state)
         enableEdgeToEdge()
-        ContextCompat.registerReceiver(
-            this,
-            screenOff,
-            IntentFilter(Intent.ACTION_SCREEN_OFF),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        access = !locked
         updateRecentsPrivacy()
         selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
         setContent {
@@ -179,12 +153,15 @@ class MainActivity : FragmentActivity() {
                     color = palette.background,
                     contentColor = palette.onBackground,
                 ) {
-                    if (access)
+                    if (session.authenticated.value || !locked)
                         Home(light) { value ->
                             preferences.edit().putBoolean("light", value).apply()
                             light = value
                         }
-                    else LockScreen(light) { report -> authenticate(report) { access = true } }
+                    else
+                        LockScreen(light) { report ->
+                            authenticate(report) { session.authenticated.value = true }
+                        }
                 }
             }
         }
@@ -244,15 +221,38 @@ class MainActivity : FragmentActivity() {
                 R.drawable.nav_insights,
                 R.drawable.nav_settings,
             )
-        BackHandler(selectedTab != 0 || day != today) {
-            selectedTab = 0
-            day = today
+        LaunchedEffect(selectedTab, day, editor, widgetLaunch) {
+            exitPresses.reset()
+            exitHint?.cancel()
+        }
+        BackHandler {
+            when {
+                selectedTab != 0 || day != today -> {
+                    selectedTab = 0
+                    day = today
+                }
+                exitPresses.confirm(SystemClock.elapsedRealtime()) -> {
+                    exitHint?.cancel()
+                    session.authenticated.value = false
+                    finishAndRemoveTask()
+                }
+                else -> {
+                    exitHint?.cancel()
+                    exitHint =
+                        Toast.makeText(this, "Press back again to exit Daymark", Toast.LENGTH_SHORT)
+                            .also { it.show() }
+                }
+            }
         }
         Box(
             Modifier.fillMaxSize()
                 .daylight(light, now.hour)
+                .imePadding()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         ) {
+            // Keep the focused field above the raised tab icon while the keyboard is open.
+            val keyboardOpen =
+                WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             AnimatedContent(
                 targetState = selectedTab,
                 modifier =
@@ -262,7 +262,7 @@ class MainActivity : FragmentActivity() {
                                 WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
                             )
                         )
-                        .padding(bottom = tabBarBodyHeight),
+                        .padding(bottom = tabBarBodyHeight + if (keyboardOpen) 32.dp else 0.dp),
                 transitionSpec = {
                     val direction = if (targetState > initialState) 1 else -1
                     (fadeIn(tween(175, 35)) +

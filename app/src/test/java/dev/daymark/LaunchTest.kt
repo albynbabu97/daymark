@@ -15,6 +15,42 @@ class LaunchTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun backReturnsHomeBeforeConfirmingExit() {
+        with(compose) {
+            val a = activity
+            onNodeWithContentDescription("Settings").performClick()
+            runOnIdle { a.onBackPressedDispatcher.onBackPressed() }
+            onNodeWithContentDescription("Today").assertIsSelected()
+            runOnIdle { a.onBackPressedDispatcher.onBackPressed() }
+            Assert.assertFalse(a.isFinishing)
+            runOnIdle { a.onBackPressedDispatcher.onBackPressed() }
+            Assert.assertTrue(a.isFinishing)
+        }
+    }
+
+    @Test
+    fun keyboardLeavesNoExtraNavigationSpacer() {
+        with(compose) {
+            onNodeWithContentDescription("Settings").performClick()
+            onNodeWithText("Greeting name").performScrollTo().performClick()
+            val root = activity.window.decorView
+            val keyboard = 800
+            runOnIdle {
+                val ime = android.view.WindowInsets.Type.ime()
+                root.dispatchApplyWindowInsets(
+                    android.view.WindowInsets.Builder()
+                        .setInsets(ime, android.graphics.Insets.of(0, 0, 0, keyboard))
+                        .setVisible(ime, true)
+                        .build()
+                )
+            }
+            waitForIdle()
+            val tab = onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInWindow
+            Assert.assertEquals((root.height - keyboard).toFloat(), tab.bottom, 2f)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w320dp-h480dp-mdpi")
     fun tabsStayCenteredWhileScrolling() {
         with(compose) {

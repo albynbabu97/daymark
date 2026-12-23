@@ -278,6 +278,7 @@ fun MainActivity.Settings(
         Button({
             authenticate {
                 lock = !lock
+                session.authenticated.value=lock
                 preferences.edit().putBoolean("lock", lock).apply()
                 updateRecentsPrivacy()
                 getSystemService(NotificationManager::class.java).cancelAll()
