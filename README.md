@@ -23,6 +23,7 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 - In the editor, expand **Goals, routine & icon**. Choose a target per check-in, unit and emoji. Tap **Set amount** to enter an exact total, use the + and − controls, or check the box to complete the entire target. The notification and quick widget also complete the entire check-in.
 - For flexible schedules, set **Days per week** from 1 to 7 with a daily schedule and at most one alert. A week runs Monday through Sunday. The remaining dates become rest days after reaching the goal. Misses count when there are too few remaining dates. Streaks count completed days.
 - Today groups habits by alert time unless you choose a routine. Use the up arrow in Habits to move a row up. Swipe an open item right to complete or left after its alert time to snooze ten minutes. Enable repeat alerts per habit for 30-minute reminders until check-in or midnight. Android may delay these in battery-saving modes.
+- In Today or Calendar, select a date and tap **Skip day** on a habit before logging progress. All its check-ins for that date are excused. The streak stays intact, and reminders resume on the next scheduled date. Tap **Undo skip** on the same date to restore the schedule.
 - **Pause from today** and save to suspend a habit. Resume in the same editor. Paused dates stay out of the schedule. On a missed date in Calendar, **Freeze streak** preserves the run without adding a day or marking the item complete. Freezes are reversible and don't increase adherence.
 - Settings lets you change your greeting name and check-in haptics. The sky follows device time without location or weather access.
 
@@ -61,7 +62,7 @@ Open Streaks and tap the share icon on a habit or manual streak with at least on
 
 Screenshots and screen recording are available even with biometric lock enabled. On Android 13 and newer, Daymark hides the recent-apps thumbnail when biometric lock is enabled. Older versions may show an app preview.
 
-Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. The session survives activity recreation in the same process. All modes lock on screen-off, deliberate exit or a fresh process start. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
+Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. The session survives activity recreation in the same process. Timed locks count from the first interruption, including screen-off time. Immediate and When device locks both protect the app on screen-off. All modes lock on deliberate exit or a fresh process start. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)
 

@@ -38,7 +38,13 @@ suspend fun Context.history(): History {
 internal fun History.upcoming(now: ZonedDateTime = ZonedDateTime.now()) = sequence {
     val h = this@upcoming
     for (habit in
-        h.habits.filter { !it.archived && it.times.isNotEmpty() && !it.pausedOn(today) }) {
+        h.habits.filter {
+            !it.archived &&
+                it.times.isNotEmpty() &&
+                it.paused?.split(",")?.none { span ->
+                    span.endsWith(":") && span.substringBefore(":").toLong() <= today
+                } != false
+        }) {
         for (slot in habit.slots()) {
             val first = maxOf(h.today, habit.start)
             for (day in first..minOf(first + 3700, habit.end ?: Long.MAX_VALUE)) {

@@ -10,6 +10,23 @@ class GoalsTest {
     fun done(i: Int) = Mark(h.id, mon + i, "", "Done")
 
     @Test
+    fun holidaySkipsAllSlotsAndSchedulesNextDay() {
+        val daily = h.copy(times = "08:00,20:00")
+        val holiday = daily.skipDay(mon)
+        val data = History(listOf(holiday), emptyList(), mon)
+        assertTrue(data.tasks(mon).isEmpty())
+        val now = mon.date().atStartOfDay(java.time.ZoneOffset.UTC)
+        assertEquals(listOf(mon + 1, mon + 1), data.upcoming(now).map { it.first.day }.toList())
+        assertEquals(daily, holiday.undoSkip(mon))
+        val resumed = h.skipDay(mon + 1).skipDay(mon + 6).togglePause(mon + 3).togglePause(mon + 4)
+        assertFalse(resumed.due(mon + 6))
+        assertTrue(resumed.due(mon + 4))
+        val record = History(listOf(resumed), listOf(done(0), done(2)), mon + 2)
+        assertEquals(2, record.streak(resumed).first)
+        assertEquals(100, (mon..mon + 2).flatMap { record.tasks(it) }.percent())
+    }
+
+    @Test
     fun anyThreeDays() {
         val goal = h.copy(weekly = 3)
         val data = History(listOf(goal), listOf(done(1), done(3), done(5)), mon + 7)

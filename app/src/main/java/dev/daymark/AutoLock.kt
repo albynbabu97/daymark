@@ -7,6 +7,9 @@ internal enum class AutoLock(val title: String, private val minutes: Int?) {
     FIFTEEN("15 minutes", 15),
     DEVICE("When device locks", null);
 
+    val timed
+        get() = minutes != null && minutes > 0
+
     fun expired(elapsed: Long): Boolean = minutes?.let { elapsed >= it * 60000L } ?: false
 }
 
@@ -30,7 +33,7 @@ class DaymarkApp : android.app.Application() {
                     intent: android.content.Intent,
                 ) {
                     if (intent.action == android.content.Intent.ACTION_SCREEN_OFF)
-                        authenticated.value = false
+                        if (autoLock.timed) leaving() else authenticated.value = false
                 }
             },
             android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF),
@@ -42,7 +45,8 @@ class DaymarkApp : android.app.Application() {
         val elapsed = departure?.let { android.os.SystemClock.elapsedRealtime() - it }
         if (
             locked &&
-                (getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
+                ((autoLock == AutoLock.DEVICE &&
+                    getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) ||
                     (elapsed != null && autoLock.expired(elapsed)))
         )
             authenticated.value = false
@@ -50,7 +54,7 @@ class DaymarkApp : android.app.Application() {
     }
 
     internal fun leaving() {
-        departure = android.os.SystemClock.elapsedRealtime()
+        if (departure == null) departure = android.os.SystemClock.elapsedRealtime()
         if (autoLock == AutoLock.IMMEDIATE) authenticated.value = false
     }
 }

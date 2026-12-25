@@ -37,6 +37,47 @@ class LockTest {
     }
 
     @Test
+    fun timedLockCountsFromFirstDepartureEvenAcrossScreenOff() {
+        val prefs = ui.activity.preferences
+        val session = ui.activity.session
+        try {
+            ui.runOnIdle {
+                prefs
+                    .edit()
+                    .putBoolean("lock", true)
+                    .putString("autoLock", AutoLock.MINUTE.name)
+                    .commit()
+                session.authenticated.value = true
+                session.leaving()
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(
+                    java.time.Duration.ofSeconds(30)
+                )
+                ui.activity.sendBroadcast(
+                    android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF)
+                )
+            }
+            ui.waitForIdle()
+            ui.runOnIdle {
+                Assert.assertTrue(session.authenticated.value)
+                session.returning()
+                Assert.assertTrue(session.authenticated.value)
+                session.leaving()
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(
+                    java.time.Duration.ofSeconds(50)
+                )
+                session.leaving()
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(
+                    java.time.Duration.ofSeconds(10)
+                )
+                session.returning()
+                Assert.assertFalse(session.authenticated.value)
+            }
+        } finally {
+            prefs.edit().remove("lock").remove("autoLock").commit()
+        }
+    }
+
+    @Test
     fun expiryBoundaries() {
         Assert.assertTrue(AutoLock.IMMEDIATE.expired(0))
         for ((mode, minutes) in

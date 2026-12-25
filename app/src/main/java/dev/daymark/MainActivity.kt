@@ -85,6 +85,16 @@ class MainActivity : FragmentActivity() {
         super.onStart()
     }
 
+    override fun onPause() {
+        if (!isChangingConfigurations && autoLock.timed) session.leaving()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        session.returning()
+        super.onResume()
+    }
+
     override fun onStop() {
         exitPresses.reset()
         exitHint?.cancel()
@@ -335,8 +345,25 @@ class MainActivity : FragmentActivity() {
                                     }
                                 if (page == 0) Dashboard(day, tasks, add, edit) { selectedTab = 1 }
                                 Title(if (page == 0) "Schedule" else day.label("EEEE, MMM d"))
-                                if (tasks.isEmpty())
-                                    Caption("Nothing scheduled. Add a habit to get started.")
+                                val skipped = habits.filter { !it.archived && it.skipped(day) }
+                                if (tasks.isEmpty() && skipped.isEmpty())
+                                    Caption("Nothing scheduled for this day.")
+                                for (habit in skipped) {
+                                    Panel(lilac, Modifier.fillMaxWidth()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Caption("Day off · ${day.label("MMM d")}")
+                                                Title(habit.name)
+                                            }
+                                            OutlinedButton({
+                                                val restored = habit.undoSkip(day)
+                                                scope.launch { dao.save(restored) }
+                                            }) {
+                                                Text("Undo skip")
+                                            }
+                                        }
+                                    }
+                                }
                                 var hide by remember(day) { mutableStateOf(false) }
                                 if (page == 0) {
                                     SunriseStatus(history, tasks, now, day)
@@ -425,26 +452,50 @@ class MainActivity : FragmentActivity() {
                                                 )
                                         }
                                         TaskExtras(t, history, dao, haptics)
+                                        val canSkip =
+                                            !t.h.archived &&
+                                                visible.indexOfFirst { it.h.id == t.h.id } ==
+                                                    index &&
+                                                tasks.none {
+                                                    it.h.id == t.h.id &&
+                                                        (it.amount > 0 || it.state == "Frozen")
+                                                }
                                         if (
-                                            t.state != "Done" && t.state != "Frozen" && day <= today
-                                        )
-                                            OutlinedButton(
-                                                {
-                                                    scope.launch {
-                                                        if (t.state == "Missed")
-                                                            dao.remove(t.mark(""))
-                                                        else dao.save(t.mark("Missed"))
-                                                    }
-                                                },
-                                                enabled = day == today,
+                                            canSkip ||
+                                                (day == today &&
+                                                    t.state in listOf("Open", "Missed"))
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Text(
-                                                    if (t.state == "Open") "Mark missed"
-                                                    else if (day == today) "Missed • undo"
-                                                    else "Missed",
-                                                    color = orange,
+                                                if (canSkip)
+                                                    OutlinedButton({
+                                                        val holiday = t.h.skipDay(t.day)
+                                                        scope.launch { dao.save(holiday) }
+                                                    }) {
+                                                        Text("Skip day")
+                                                    }
+                                                if (
+                                                    day == today &&
+                                                        t.state in listOf("Open", "Missed")
                                                 )
+                                                    OutlinedButton({
+                                                        scope.launch {
+                                                            if (t.state == "Missed")
+                                                                dao.remove(t.mark(""))
+                                                            else dao.save(t.mark("Missed"))
+                                                        }
+                                                    }) {
+                                                        Text(
+                                                            if (t.state == "Open") "Mark missed"
+                                                            else "Undo missed",
+                                                            color = orange,
+                                                        )
+                                                    }
                                             }
+                                        }
+                                        if (day < today && t.state == "Missed")
+                                            Caption("Missed", orange)
                                     }
                                 }
                                 if (page == 0) Heat(history)

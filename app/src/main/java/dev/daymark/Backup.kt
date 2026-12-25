@@ -252,7 +252,12 @@ fun MainActivity.Settings(
         if (lock) {
             Title("Auto-lock")
             Caption(
-                "Choose when to lock after leaving Daymark. Turning off the screen always locks it."
+                when (delay) {
+                    AutoLock.DEVICE ->
+                        "Stay unlocked while switching apps. Lock when the screen turns off."
+                    AutoLock.IMMEDIATE -> "Lock as soon as Daymark goes into the background."
+                    else -> "Lock after ${delay.title} away, including time with the screen off."
+                }
             )
             Column {
                 AutoLock.entries.forEach { option ->
@@ -278,7 +283,7 @@ fun MainActivity.Settings(
         Button({
             authenticate {
                 lock = !lock
-                session.authenticated.value=lock
+                session.authenticated.value = lock
                 preferences.edit().putBoolean("lock", lock).apply()
                 updateRecentsPrivacy()
                 getSystemService(NotificationManager::class.java).cancelAll()

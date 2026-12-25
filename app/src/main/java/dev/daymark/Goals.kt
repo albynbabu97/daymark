@@ -17,14 +17,31 @@ import androidx.compose.ui.unit.*
 import java.time.*
 import kotlinx.coroutines.launch
 
+private fun Habit.spans() = paused.orEmpty().split(",").filter { it.isNotEmpty() }
+
+private fun Habit.withSpans(values: List<String>) =
+    copy(paused = values.joinToString(",").ifEmpty { null })
+
+fun Habit.skipped(day: Long) = "$day:$day" in spans()
+
+fun Habit.skipDay(day: Long) = if (due(day)) withSpans(spans() + "$day:$day") else this
+
+fun Habit.undoSkip(day: Long) = withSpans(spans().filterNot { it == "$day:$day" })
+
 fun Habit.togglePause(today: Long): Habit {
-    val spans = paused.orEmpty().split(",").filter { it.isNotEmpty() }
-    val changed =
-        if (pausedOn(today)) {
-            val start = spans.last().substringBefore(":").toLong()
-            spans.dropLast(1) + if (start < today) listOf("$start:${today-1}") else emptyList()
-        } else spans + "$today:"
-    return copy(paused = changed.joinToString(",").ifEmpty { null })
+    if (!pausedOn(today)) return withSpans(spans() + "$today:")
+    // Future holidays may appear after an open pause. Only close ranges covering today.
+    return withSpans(
+        spans().mapNotNull { span ->
+            val start = span.substringBefore(":").toLong()
+            val end = span.substringAfter(":").toLongOrNull() ?: Long.MAX_VALUE
+            when {
+                today !in start..end -> span
+                start == today -> null
+                else -> "$start:${today - 1}"
+            }
+        }
+    )
 }
 
 @Composable
