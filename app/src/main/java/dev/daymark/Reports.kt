@@ -1,6 +1,7 @@
 package dev.daymark
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -9,12 +10,18 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.*
 
-val milestones = listOf(7, 14, 30, 50, 100, 365)
+val milestones = listOf(7, 14, 21, 30, 50, 100, 365)
 
 @Composable
 private fun Metric(title: String, value: String, detail: String) {
@@ -58,58 +65,100 @@ private fun Detail(label: String, value: String) {
 
 @Composable
 private fun Medals(best: Long, selected: Int?, pick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        milestones.forEach { goal ->
-            val won = best >= goal
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clickable { pick(goal) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.sizeIn(maxWidth = 44.dp, maxHeight = 44.dp)
-                        .aspectRatio(1f)
-                        .then(
-                            if (goal == selected)
-                                Modifier.border(2.dp, lilac, CircleShape).padding(4.dp)
-                            else Modifier.padding(2.dp)
-                        )
-                        .background(if (won) lilac else muted.copy(alpha = .1f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        goal.toString(),
-                        color = if (won) MaterialTheme.colorScheme.onPrimary else muted,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                    )
+    val goals =
+        if (selected != null) milestones
+        else
+            milestones
+                .drop((milestones.count { it <= best } - 3).coerceIn(0, milestones.size - 4))
+                .take(4)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        goals.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { goal ->
+                    val won = best >= goal
+                    val shade = if (coal == Color.White) lilac else Color.Black
+                    val lift = remember(goal) { Animatable(1f) }
+                    LaunchedEffect(won) {
+                        if (won) {
+                            lift.snapTo(.89f)
+                            lift.animateTo(1f, spring(dampingRatio = .53f))
+                        }
+                    }
+                    Column(
+                        Modifier.weight(1f)
+                            .clickable { pick(goal) }
+                            .semantics {
+                                stateDescription = if (won) "Earned" else "Locked"
+                                this.selected = goal == selected
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.sizeIn(maxWidth = 62.dp, maxHeight = 62.dp)
+                                .aspectRatio(1f)
+                                .scale(lift.value)
+                                .then(
+                                    if (goal == selected) Modifier.border(1.dp, lilac, CircleShape)
+                                    else Modifier
+                                )
+                                .padding(4.dp)
+                                .drawBehind {
+                                    if (won) {
+                                        val radius = size.minDimension / 2
+                                        val offset = center + Offset(0f, 2.dp.toPx())
+                                        drawCircle(
+                                            Brush.radialGradient(
+                                                0f to shade.copy(alpha = .25f),
+                                                .78f to shade.copy(alpha = .22f),
+                                                1f to Color.Transparent,
+                                                center = offset,
+                                                radius = radius + 5.dp.toPx(),
+                                            ),
+                                            radius + 5.dp.toPx(),
+                                            offset,
+                                        )
+                                    }
+                                }
+                                .background(
+                                    if (won) lilac else muted.copy(alpha = .38f),
+                                    CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (won)
+                                LineMark(
+                                    badgePath(goal),
+                                    MaterialTheme.colorScheme.onPrimary,
+                                    Modifier.fillMaxSize(.74f),
+                                )
+                            else
+                                Icon(
+                                    Icons.Default.Lock,
+                                    null,
+                                    Modifier.fillMaxSize(.5f),
+                                    tint = coal,
+                                )
+                        }
+                        Caption("$goal days")
+                    }
                 }
+                if (row.size < 4) Spacer(Modifier.weight((4 - row.size).toFloat()))
             }
         }
     }
 }
 
 @Composable
-internal fun Cabinet(history: History, counters: List<Counter>, share: (Award) -> Unit) {
-    val records =
-        remember(history, counters) {
-            (history.habits.map { it.name to history.streak(it).second.toLong() } +
-                    counters.map { it.name to maxOf(it.best, history.today - it.since) })
-                .sortedByDescending { it.second }
-        }
+internal fun Cabinet(history: History, records: List<Pair<String, Long>>, share: (Award) -> Unit) {
     val best = records.firstOrNull()?.second ?: 0L
-    val earned = milestones.count { it <= best }
     var selected by remember { mutableStateOf<Int?>(null) }
     Panel(lilac, Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Title("Achievement cabinet")
-                Caption("$earned of ${milestones.size} earned · Best $best days")
-            }
-            OutlinedButton(
-                { selected = milestones.lastOrNull { it <= best } ?: milestones.first() },
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) {
-                Text("Explore")
+            Box(Modifier.weight(1f)) { Title("Milestones") }
+            TextButton({ selected = milestones.lastOrNull { it <= best } ?: milestones.first() }) {
+                Text("View all")
+                Text("  ›", fontSize = 18.sp)
             }
         }
         Medals(best, null) { selected = it }
@@ -178,6 +227,7 @@ internal fun Cabinet(history: History, counters: List<Counter>, share: (Award) -
             AnimatedVisibility(showRecords) {
                 Column { records.forEach { (name, days) -> Detail(name, "$days days") } }
             }
+            Caption("Complete every check-in on a scheduled day. Rest days keep your run intact.")
             Caption("Freeze a missed day in Calendar to protect your streak without earning a day.")
         }
     }

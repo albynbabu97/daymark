@@ -142,6 +142,7 @@ internal fun awardBitmap(
             p,
         )
     }
+    c.trail(0f, 975f, 1080f, 375f, 1f, night)
     label("D A Y M A R K", 108f, 37f, blue, true)
     // Two enamel ribbons and a fluted medal.
     for (side in listOf(-1, 1)) {

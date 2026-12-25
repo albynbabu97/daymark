@@ -215,6 +215,7 @@ class MainActivity : FragmentActivity() {
 
         val savedGlow = remember { Animatable(0f) }
         var savedId by remember { mutableStateOf<String?>(null) }
+        var editingCounter by remember { mutableStateOf<Counter?>(null) }
         var editor by remember { mutableStateOf<Habit?>(null) }
         val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
         var nickname by remember { mutableStateOf(preferences.getString("nickname", "").orEmpty()) }
@@ -285,9 +286,10 @@ class MainActivity : FragmentActivity() {
                 label = "Tab",
             ) { page ->
                 key(widgetLaunch) {
+                    val pageScroll = rememberScrollState()
                     Column(
                         Modifier.fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(pageScroll)
                             .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 44.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -313,6 +315,14 @@ class MainActivity : FragmentActivity() {
                                     letterSpacing = (-.6).sp,
                                 )
                             }
+                            if (page == 2)
+                                Button(
+                                    { editingCounter = Counter(name = "", since = today) },
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                ) {
+                                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                                    Text("New")
+                                }
                             if (page == 0 || page == 1)
                                 IconButton(add, Modifier.glass(lilac, CircleShape)) {
                                     Icon(Icons.Default.Add, "Add habit")
@@ -589,7 +599,10 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
                             }
-                            2 -> Streaks(history, counters, dao)
+                            2 ->
+                                Streaks(history, counters, dao, editingCounter, pageScroll) {
+                                    editingCounter = it
+                                }
                             4 ->
                                 Insights(history) {
                                     day = it

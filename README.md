@@ -30,7 +30,7 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 ### Progress and care
 
 - Back returns to Today from another tab or date. On Today, press Back twice within two seconds to exit. Exiting ends the unlocked session.
-- Open Streaks → Achievement cabinet → Explore and select a milestone to see eligible streaks. Share milestones at 7, 14, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
+- Open Streaks → Milestones → View all and select a milestone to see eligible streaks. Share milestones at 7, 14, 21, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
 - Insights compares the last seven days with the previous seven. Expand Monthly trends for 30-day comparisons or open Usage history for individual entries. Select a habit in Weekly report to filter the report and consistency heatmap. Check-in time analysis uses recorded completion timestamps. Backdated and legacy completions have no recorded time.
 - For skincare, enter your product, routine and comma-separated steps. For supplements, record dosage in the instructions and choose meal timing. Each completed slot consumes **one use**, regardless of the numeric target. Edit Uses left when restocking. The default refill threshold is three uses. Expiry alerts cover the final week and expiry date. Enable notifications for these alerts.
 - Usage history shows up to ten recent logged uses from the last 30 days. Same-day supplement warnings are based on existing entries for that habit. They cannot determine a safe dose.
@@ -50,7 +50,9 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 
 ![Compact Streaks in both themes](docs/streaks.png)
 
-Open Streaks and tap the share icon on a habit or manual streak with at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
+Streaks opens on your longest active run. Select any entry in **My streaks** to see its mountain trail and next target. Milestone badges reflect your personal bests across all streaks. Use **+ New** to start a manual streak and its pencil to edit, reset or delete it.
+
+Tap the share icon on the featured streak after at least one day. Pick **Post** (1080 × 1350) or **Story** (1080 × 1920). The preview follows your theme and hides the streak name unless you enable it. Tap **Share image** to choose an app in Android’s share sheet. Daymark creates the PNG on your device and grants read access to that file. It removes files older than a day the next time you share.
 ![Streaks, milestones, weekly report and usage history](docs/reports.png)
 
 

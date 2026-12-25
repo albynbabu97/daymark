@@ -69,7 +69,7 @@ fun Modifier.daylight(light: Boolean, hour: Int) = drawBehind {
     wash(.9f, .95f, if (light) Color(0x88B0D7FF) else Color(0x55295481), .95f)
 }
 
-internal val tabBarBodyHeight = 56.dp
+internal val tabBarBodyHeight = 66.dp
 
 @Composable
 fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (Int) -> Unit) {
@@ -83,7 +83,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
         }
     val position by animateFloatAsState(current.toFloat(), tween(255), label = "Tab notch")
     Column(Modifier.fillMaxWidth()) {
-        val centerY = 24.dp
+        val centerY = 19.dp
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(top = 5.dp).height(tabBarBodyHeight + centerY)
         ) {
@@ -96,11 +96,11 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                     safe.calculateEndPadding(LayoutDirection.Ltr),
                 )
             val step = (maxWidth - inset * 2) / labels.size
-            val radius = minOf(26.dp, step / 2)
+            val radius = minOf(21.dp, step / 2 - 2.dp)
             val centerX = inset + step * (position + .5f)
             val font =
                 with(androidx.compose.ui.platform.LocalDensity.current) {
-                    minOf(10.sp.toDp(), step * .19f).toSp()
+                    minOf(11.sp.toDp(), step * .19f).toSp()
                 }
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width
@@ -110,27 +110,15 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                     else w - centerX.toPx()
                 val y = centerY.toPx()
                 val r = radius.toPx()
-                val shoulder = 7.dp.toPx()
-                // The shoulder circles touch the notch externally and the top edge horizontally.
-                val dx = kotlin.math.sqrt(r * r + 2 * r * shoulder)
-                val angle = Math.toDegrees(kotlin.math.atan2(shoulder, dx).toDouble()).toFloat()
+                // Blend the raised circle into the top edge with horizontal tangents.
+                val half = minOf(r * 1.85f, x, w - x)
+                val top = y + 8.dp.toPx() - r - 4.dp.toPx()
                 val bar =
                     Path().apply {
                         moveTo(0f, y)
-                        lineTo(x - dx, y)
-                        arcTo(
-                            Rect(Offset(x - dx, y + shoulder), shoulder),
-                            -90f,
-                            90f - angle,
-                            false,
-                        )
-                        arcTo(Rect(Offset(x, y), r), 180f - angle, 2 * angle - 180f, false)
-                        arcTo(
-                            Rect(Offset(x + dx, y + shoulder), shoulder),
-                            180f + angle,
-                            90f - angle,
-                            false,
-                        )
+                        lineTo(x - half, y)
+                        cubicTo(x - half * .51f, y, x - r * .85f, top, x, top)
+                        cubicTo(x + r * .85f, top, x + half * .51f, y, x + half, y)
                         lineTo(w, y)
                         lineTo(w, h)
                         lineTo(0f, h)
@@ -144,7 +132,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                     if (surface == Color.White) 0x280D263E else 0x55000000,
                 )
                 drawContext.canvas.nativeCanvas.drawPath(bar.asAndroidPath(), shadowPaint)
-                drawCircle(accent, r - 3.dp.toPx(), Offset(x, y))
+                drawCircle(accent, r, Offset(x, y + 8.dp.toPx()))
             }
             Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
                 labels.forEachIndexed { i, label ->
@@ -163,7 +151,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                         if (active) {
                             Text(
                                 label,
-                                Modifier.offset(y = 23.dp),
+                                Modifier.offset(y = 25.dp),
                                 maxLines = 1,
                                 fontSize = font,
                                 lineHeight = font * 1.15f,
@@ -172,7 +160,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                             )
                         } else
                             Column(
-                                Modifier.offset(y = 12.dp).graphicsLayer {
+                                Modifier.offset(y = 10.dp).graphicsLayer {
                                     alpha = kotlin.math.abs(position - i).coerceIn(0f, 1f)
                                 },
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -180,10 +168,10 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
                                 Icon(
                                     painterResource(icons[i]),
                                     null,
-                                    Modifier.size(20.dp),
+                                    Modifier.size(22.dp),
                                     tint = muted,
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(5.dp))
                                 Text(
                                     label,
                                     maxLines = 1,
@@ -200,7 +188,7 @@ fun BottomTabs(labels: List<String>, icons: List<Int>, current: Int, select: (In
             Icon(
                 painterResource(icons[current]),
                 null,
-                Modifier.offset(x = centerX - iconSize / 2, y = centerY - iconSize / 2)
+                Modifier.offset(x = centerX - iconSize / 2, y = centerY + 8.dp - iconSize / 2)
                     .size(iconSize),
                 tint = MaterialTheme.colorScheme.onPrimary,
             )

@@ -127,6 +127,43 @@ class LaunchTest {
     }
 
     @Test
+    fun selectStreakAndExploreRewards() {
+        with(compose) {
+            val today = java.time.LocalDate.now().toEpochDay()
+            val dao = activity.database().store()
+            val longest = Counter(name = "Practice", since = today - 23)
+            val other = Counter(name = "Focus", since = today - 8)
+            try {
+                kotlinx.coroutines.runBlocking {
+                    dao.save(longest)
+                    dao.save(other)
+                }
+                onNodeWithContentDescription("Streaks").performClick()
+                waitUntil(10000) {
+                    onAllNodesWithText("23 / 30").fetchSemanticsNodes().isNotEmpty()
+                }
+                onNodeWithContentDescription("Feature Focus").performScrollTo().performClick()
+                onNodeWithText("8 / 14").assertIsDisplayed()
+                onNodeWithContentDescription("Share streak for Focus").assertExists()
+                onNodeWithText("21 days").performScrollTo().performClick()
+                onNodeWithText("21-day milestone").assertExists()
+                onNodeWithContentDescription("Share 21 days for Practice").assertExists()
+                onNodeWithContentDescription("Close").performClick()
+                onNodeWithContentDescription("Manage Focus").performScrollTo().performClick()
+                onNodeWithText("Reset").assertExists()
+                onNodeWithContentDescription("Close").performClick()
+                onNodeWithText("New").performScrollTo().performClick()
+                onNodeWithText("Manual streak").assertExists()
+            } finally {
+                kotlinx.coroutines.runBlocking {
+                    dao.remove(longest)
+                    dao.remove(other)
+                }
+            }
+        }
+    }
+
+    @Test
     fun createAndComplete() {
         with(compose) {
             onNodeWithText("Consistency").assertExists()
@@ -148,7 +185,7 @@ class LaunchTest {
             onNodeWithText("Show completed").performClick()
             onNode(isToggleable()).assertIsOn()
             onNodeWithContentDescription("Streaks").performClick()
-            onNodeWithText("Morning walk").assertExists()
+            onNodeWithContentDescription("Feature Morning walk").assertExists()
             onNodeWithContentDescription("Streaks").assertIsSelected()
             onNodeWithContentDescription("Share streak for Morning walk")
                 .performScrollTo()

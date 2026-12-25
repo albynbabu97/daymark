@@ -4,6 +4,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -16,75 +17,219 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
+private data class RunCard(
+    val id: String,
+    val name: String,
+    val days: Long,
+    val best: Long,
+    val path: String,
+    val manual: Counter? = null,
+    val archived: Boolean = false,
+)
+
+private fun Long.durationText() = "$this " + if (this == 1L) "day" else "days"
+
 @Composable
-private fun StreakRow(
-    name: String,
-    days: Long,
-    best: Long,
-    since: Long? = null,
-    manage: (() -> Unit)? = null,
-    share: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .glass(lilac, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-            .padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+private fun RunIcon(run: RunCard) {
+    LineMark(
+        run.path,
+        lilac,
+        Modifier.size(38.dp).background(lilac.copy(alpha = .11f), CircleShape).padding(8.dp),
+    )
+}
+
+@Composable
+private fun Featured(run: RunCard, share: () -> Unit) {
+    val target = milestones.firstOrNull { it > run.days }
+    val fraction = if (target == null) 1f else run.days.toFloat() / target
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(run.id, fraction) {
+        progress.snapTo(0f)
+        progress.animateTo(fraction, tween(750))
+    }
+    val accent = lilac
+    val night = coal != Color.White
+    Panel(accent, Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RunIcon(run)
             Text(
-                name,
+                run.name,
+                Modifier.weight(1f).padding(horizontal = 10.dp),
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Caption("$days ${if(days==1L)"day" else "days"}  ·  Best $best")
-            if (since != null) Caption("Since " + since.label("MMM d, yyyy"))
+            if (run.days > 0)
+                IconButton(share) { Icon(Icons.Default.Share, "Share streak for ${run.name}") }
         }
-        if (manage != null)
-            IconButton(manage) {
-                Icon(Icons.Default.Edit, "Manage $name", Modifier.size(20.dp), tint = lilac)
+        Box(Modifier.fillMaxWidth()) {
+            Canvas(Modifier.matchParentSize()) {
+                drawContext.canvas.nativeCanvas.trail(
+                    size.width * .43f,
+                    0f,
+                    size.width * .57f,
+                    size.height,
+                    progress.value,
+                    night,
+                )
             }
-        if (days > 0)
-            FilledTonalIconButton(share) {
-                Icon(Icons.Default.Share, "Share streak for $name", Modifier.size(19.dp))
+            Column(Modifier.fillMaxWidth(.6f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        run.days.toString(),
+                        fontSize =
+                            when {
+                                run.days > 999 -> 32.sp
+                                run.days > 99 -> 42.sp
+                                else -> 54.sp
+                            },
+                        fontWeight = FontWeight.Light,
+                        lineHeight = 60.sp,
+                    )
+                    Text(
+                        if (run.days == 1L) " day" else " days",
+                        Modifier.padding(bottom = 7.dp),
+                        fontSize = 18.sp,
+                    )
+                }
+                Caption("Personal best · ${run.best.durationText()}")
             }
+        }
+        Canvas(Modifier.fillMaxWidth().padding(top = 6.dp).height(18.dp)) {
+            val step = size.width / 30
+            val width = minOf(step * .58f, size.height * .65f)
+            repeat(30) { i ->
+                val x = step * (i + .5f)
+                drawLine(
+                    if (i < kotlin.math.round(progress.value * 30)) accent
+                    else accent.copy(alpha = .19f),
+                    Offset(x, width / 2),
+                    Offset(x, size.height - width / 2),
+                    width,
+                    StrokeCap.Round,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Caption(
+                    if (target == null) "All milestones reached"
+                    else "${(target-run.days).durationText()} to your next award"
+                )
+            }
+            if (target != null) Caption("${run.days} / $target")
+        }
     }
 }
 
 @Composable
-fun Streaks(history: History, counters: List<Counter>, dao: Store) {
+fun Streaks(
+    history: History,
+    counters: List<Counter>,
+    dao: Store,
+    editing: Counter?,
+    pageScroll: ScrollState,
+    edit: (Counter?) -> Unit,
+) {
     var award by remember { mutableStateOf<Award?>(null) }
     award?.let { AwardSheet(it) { award = null } }
-    var editing by remember { mutableStateOf<Counter?>(null) }
     val scope = rememberCoroutineScope()
-    Button({ editing = Counter(name = "", since = history.today) }) { Text("Start manual streak") }
-    counters.forEach { c ->
-        val days = history.today - c.since
-        StreakRow(c.name, days, maxOf(days, c.best), c.since, { editing = c }) {
-            award = Award(c.name, days)
+    val records =
+        remember(history, counters) {
+            history.habits.map { h ->
+                val (days, best) = history.streak(h)
+                RunCard(
+                    "habit:" + h.id,
+                    h.name,
+                    days.toLong(),
+                    best.toLong(),
+                    habitPath(h.symbol()),
+                    archived = h.archived,
+                )
+            } +
+                counters.map { c ->
+                    val days = history.today - c.since
+                    RunCard("manual:" + c.id, c.name, days, maxOf(days, c.best), leaf, c)
+                }
+        }
+    val active = records.filterNot { it.archived }.sortedByDescending { it.days }
+    var selected by remember { mutableStateOf<String?>(null) }
+    val featured = active.find { it.id == selected } ?: active.firstOrNull()
+    if (featured != null) Featured(featured) { award = Award(featured.name, featured.days) }
+    else
+        Panel(lilac, Modifier.fillMaxWidth()) {
+            Title("Start your first streak")
+            Caption("Check in on a habit or tap + New to track a manual streak.")
+        }
+    Cabinet(history, records.map { it.name to it.best }.sortedByDescending { it.second }) {
+        award = it
+    }
+    if (active.isNotEmpty()) {
+        Title("My streaks")
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            active.forEach { run ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .glass(lilac, RoundedCornerShape(17.dp))
+                        .clickable {
+                            selected = run.id
+                            scope.launch { pageScroll.animateScrollTo(0) }
+                        }
+                        .semantics {
+                            this.selected = featured?.id == run.id
+                            contentDescription = "Feature " + run.name
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RunIcon(run)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text(
+                            run.name,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Caption(
+                            (if (run.manual != null) "Manual · " else "") +
+                                "Best ${run.best.durationText()}"
+                        )
+                    }
+                    Text(run.days.durationText(), color = lilac, fontWeight = FontWeight.SemiBold)
+                    if (run.manual != null)
+                        IconButton({ edit(run.manual) }) {
+                            Icon(
+                                Icons.Default.Edit,
+                                "Manage ${run.name}",
+                                Modifier.size(18.dp),
+                                tint = lilac,
+                            )
+                        }
+                    else Text("  ›", fontSize = 24.sp, color = muted)
+                }
+            }
         }
     }
     editing?.let { c ->
         var name by remember { mutableStateOf(c.name) }
         var since by remember { mutableStateOf(c.since.date().toString()) }
         var confirm by remember { mutableStateOf("") }
-        Sheet("Manual streak", { editing = null }) {
+        Sheet("Manual streak", { edit(null) }) {
             Field("Name", name) { name = it }
             DateControl("Since", since, Modifier.fillMaxWidth()) { since = it }
             val date = runCatching { LocalDate.parse(since).toEpochDay() }.getOrNull()
             Button(
                 {
                     scope.launch { dao.save(c.copy(name = name, since = date!!)) }
-                    editing = null
+                    edit(null)
                 },
                 enabled = name.isNotBlank() && date != null && date <= history.today,
             ) {
@@ -105,7 +250,7 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
                                     )
                                 else dao.remove(c)
                             }
-                            editing = null
+                            edit(null)
                         }
                     }) {
                         Text(if (confirm == action) "Confirm $action" else action)
@@ -113,17 +258,6 @@ fun Streaks(history: History, counters: List<Counter>, dao: Store) {
                 }
         }
     }
-    Cabinet(history, counters) { award = it }
-    Title("Habit streaks")
-    Caption("Complete every check-in on a scheduled day. Rest days keep your run intact.")
-    history.habits
-        .filter { !it.archived }
-        .forEach { h ->
-            val (current, best) = remember(history, h) { history.streak(h) }
-            StreakRow(h.name, current.toLong(), best.toLong()) {
-                award = Award(h.name, current.toLong())
-            }
-        }
 }
 
 @Composable
