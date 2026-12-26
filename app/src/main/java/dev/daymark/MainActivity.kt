@@ -244,8 +244,10 @@ class MainActivity : FragmentActivity() {
                 }
                 exitPresses.confirm(SystemClock.elapsedRealtime()) -> {
                     exitHint?.cancel()
-                    session.authenticated.value = false
-                    finishAndRemoveTask()
+                    // Let onPause/onStop apply the chosen policy after the UI leaves.
+                    // Keeping the task also avoids killing a live timed session on Back.
+                    val keepSession = locked && autoLock != AutoLock.IMMEDIATE
+                    if (!keepSession || !moveTaskToBack(true)) finishAndRemoveTask()
                 }
                 else -> {
                     exitHint?.cancel()

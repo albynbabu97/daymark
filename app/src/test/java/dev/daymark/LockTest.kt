@@ -78,6 +78,70 @@ class LockTest {
     }
 
     @Test
+    fun confirmedBackDoesNotShowTheGateDuringExit() {
+        val a = ui.activity
+        val prefs = a.preferences
+        try {
+            ui.runOnIdle {
+                prefs
+                    .edit()
+                    .putBoolean("lock", true)
+                    .putString("autoLock", AutoLock.FIVE.name)
+                    .commit()
+                a.session.authenticated.value = true
+            }
+            ui.onNodeWithText("Consistency").assertExists()
+            ui.runOnIdle { a.onBackPressedDispatcher.onBackPressed() }
+            Assert.assertFalse(a.isFinishing)
+            ui.runOnIdle {
+                a.onBackPressedDispatcher.onBackPressed()
+                Assert.assertTrue(a.session.authenticated.value)
+            }
+            ui.onNodeWithText("Unlock Daymark").assertDoesNotExist()
+        } finally {
+            prefs.edit().remove("lock").remove("autoLock").commit()
+        }
+    }
+
+    @Test
+    fun backgroundReturnHonorsEachDelay() {
+        val a = ui.activity
+        val prefs = a.preferences
+        val scenario = ui.activityRule.scenario
+        fun away(seconds: Long) {
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(
+                java.time.Duration.ofSeconds(seconds)
+            )
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        }
+        try {
+            for ((mode, seconds) in
+                listOf(
+                    AutoLock.MINUTE to 60L,
+                    AutoLock.FIVE to 300L,
+                    AutoLock.FIFTEEN to 900L,
+                    AutoLock.IMMEDIATE to 0L,
+                )) {
+                ui.runOnIdle {
+                    prefs.edit().putBoolean("lock", true).putString("autoLock", mode.name).commit()
+                    a.session.authenticated.value = true
+                }
+                if (seconds > 0) {
+                    away(seconds - 10)
+                    ui.onNodeWithText("Consistency").assertExists()
+                    ui.onNodeWithText("Unlock Daymark").assertDoesNotExist()
+                }
+                away(seconds)
+                ui.onNodeWithText("Unlock Daymark").assertExists()
+                ui.onNodeWithText("Consistency").assertDoesNotExist()
+            }
+        } finally {
+            prefs.edit().remove("lock").remove("autoLock").commit()
+        }
+    }
+
+    @Test
     fun expiryBoundaries() {
         Assert.assertTrue(AutoLock.IMMEDIATE.expired(0))
         for ((mode, minutes) in

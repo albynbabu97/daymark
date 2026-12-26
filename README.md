@@ -29,7 +29,7 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 
 ### Progress and care
 
-- Back returns to Today from another tab or date. On Today, press Back twice within two seconds to exit. Exiting ends the unlocked session.
+- Back returns to Today from another tab or date. On Today, press Back twice within two seconds to exit. With a timer or When device locks selected, this backgrounds Daymark and follows the same lock policy as switching apps.
 - Open Streaks → Milestones → View all and select a milestone to see eligible streaks. Share milestones at 7, 14, 21, 30, 50, 100 and 365 days. Perfect-week and perfect-month badges reflect the last full calendar periods. Choose Daylight, Midnight or Gold for award images.
 - Insights compares the last seven days with the previous seven. Expand Monthly trends for 30-day comparisons or open Usage history for individual entries. Select a habit in Weekly report to filter the report and consistency heatmap. Check-in time analysis uses recorded completion timestamps. Backdated and legacy completions have no recorded time.
 - For skincare, enter your product, routine and comma-separated steps. For supplements, record dosage in the instructions and choose meal timing. Each completed slot consumes **one use**, regardless of the numeric target. Edit Uses left when restocking. The default refill threshold is three uses. Expiry alerts cover the final week and expiry date. Enable notifications for these alerts.
@@ -64,7 +64,7 @@ Tap the share icon on the featured streak after at least one day. Pick **Post** 
 
 Screenshots and screen recording are available even with biometric lock enabled. On Android 13 and newer, Daymark hides the recent-apps thumbnail when biometric lock is enabled. Older versions may show an app preview.
 
-Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. The session survives activity recreation in the same process. Timed locks count from the first interruption, including screen-off time. Immediate and When device locks both protect the app on screen-off. All modes lock on deliberate exit or a fresh process start. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
+Enable biometric lock under Settings → Privacy, then choose Auto-lock. Daymark locks immediately by default. Choose 1, 5 or 15 minutes to allow short trips away, or When device locks to keep the session open while switching apps. The session survives activity recreation in the same process. Timed locks count from the first interruption, including screen-off time. Immediate and When device locks both protect the app on screen-off. All modes require a new unlock if Android terminates the process. The lock screen uses your chosen theme and keeps your routines hidden until Android confirms your identity.
 
 ![Daymark lock screen in dark and light modes](docs/lock-screen.png)
 
