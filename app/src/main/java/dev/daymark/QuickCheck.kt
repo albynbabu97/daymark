@@ -6,6 +6,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,13 +15,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.room.withTransaction
 import java.time.*
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 import kotlinx.coroutines.*
 
 internal val Task.quickKey
@@ -87,7 +91,7 @@ internal suspend fun Context.deck(): Deck =
     }
 
 private fun Modifier.frost(surface: Color, front: Boolean): Modifier {
-    val shape = RoundedCornerShape(if (front) 28.dp else 21.dp)
+    val shape = RoundedCornerShape(if (front) 18.dp else 14.dp)
     val light = surface == Color.White
     return drawWithCache {
             val radius = if (front) 28.dp.toPx() else 21.dp.toPx()
@@ -188,111 +192,202 @@ private fun QuickIcon(task: Task, large: Boolean) {
 }
 
 @Composable
-private fun CardStack(deck: Deck, step: Int, busy: Boolean, act: (Task, String) -> Unit) {
-    val t = deck.cards.first()
+private fun CheckCard(deck: Deck, t: Task, busy: Boolean, act: (Task, String) -> Unit) {
     val skip = deck.data.skippable(t)
-    Column(verticalArrangement = Arrangement.spacedBy((-20).dp)) {
-        Column(
-            Modifier.fillMaxWidth().zIndex(3f).frost(coal, true).padding(17.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.background(lilac.copy(alpha = .1f), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LineMark(
-                            "M12 2 A10 10 0 1 1 11.99 2 M12 6 V12 L16 14",
-                            lilac,
-                            Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Caption(t.timeLabel(), lilac)
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Caption("$step of ${step+deck.cards.size-1}")
-            }
-            QuickIcon(t, true)
-            Text(
-                t.h.name,
-                fontSize = 25.sp,
-                lineHeight = 30.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-            Caption(
-                listOfNotNull(
-                        t.h.note.takeIf { it.isNotBlank() },
-                        t.h.instructions?.takeIf { it.isNotBlank() },
-                        if (t.h.goal > 1) "${t.amount} / ${t.h.goal} ${t.h.unit.orEmpty()}"
-                        else null,
-                    )
-                    .distinct()
-                    .joinToString(" · ")
-                    .ifBlank { t.h.kind }
-            )
-            Button(
-                { act(t, "Done") },
-                Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                enabled = !busy,
+    Column(
+        Modifier.fillMaxWidth().frost(coal, true).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.background(lilac.copy(alpha = .1f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
-                Icon(Icons.Default.Check, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Mark done", fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LineMark(
+                        "M12 2 A10 10 0 1 1 11.99 2 M12 6 V12 L16 14",
+                        lilac,
+                        Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Caption(t.timeLabel(), lilac)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (skip)
-                    OutlinedButton(
-                        { act(t, "Skip") },
-                        Modifier.weight(1f).heightIn(min = 46.dp),
-                        enabled = !busy,
-                        contentPadding = PaddingValues(6.dp),
-                    ) {
-                        LineMark(
-                            "M4 19 V15 Q4 8 11 8 H20 M15 3 L20 8 L15 13",
-                            lilac,
-                            Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text("Skip day")
-                    }
+        }
+        QuickIcon(t, true)
+        Text(
+            t.h.name,
+            fontSize = 25.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Caption(
+            listOfNotNull(
+                    t.h.note.takeIf { it.isNotBlank() },
+                    t.h.instructions?.takeIf { it.isNotBlank() },
+                    if (t.h.goal > 1) "${t.amount} / ${t.h.goal} ${t.h.unit.orEmpty()}" else null,
+                )
+                .distinct()
+                .joinToString(" · ")
+                .ifBlank { t.h.kind }
+        )
+        Button({ act(t, "Done") }, Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !busy) {
+            Icon(Icons.Default.Check, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Mark done", fontSize = 16.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (skip)
                 OutlinedButton(
-                    { act(t, "Missed") },
+                    { act(t, "Skip") },
                     Modifier.weight(1f).heightIn(min = 46.dp),
                     enabled = !busy,
                     contentPadding = PaddingValues(6.dp),
                 ) {
-                    LineMark("M12 2 A10 10 0 1 1 11.99 2 M7 12 H17", orange, Modifier.size(17.dp))
+                    LineMark(
+                        "M4 19 V15 Q4 8 11 8 H20 M15 3 L20 8 L15 13",
+                        lilac,
+                        Modifier.size(17.dp),
+                    )
                     Spacer(Modifier.width(5.dp))
-                    Text("Mark missed")
+                    Text("Skip day")
                 }
+            OutlinedButton(
+                { act(t, "Missed") },
+                Modifier.weight(1f).heightIn(min = 46.dp),
+                enabled = !busy,
+                contentPadding = PaddingValues(6.dp),
+            ) {
+                LineMark("M12 2 A10 10 0 1 1 11.99 2 M7 12 H17", orange, Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Mark missed")
             }
-            if (skip && t.h.slots().size > 1)
-                Caption("Skip day skips every alert for this habit today.")
         }
-        deck.cards.drop(1).take(2).forEachIndexed { i, item ->
+        if (skip && t.h.slots().size > 1)
+            Caption("Skip day skips every alert for this habit today.")
+    }
+}
+
+@Composable
+private fun BrowseCards(
+    deck: Deck,
+    pager: PagerState,
+    busy: Boolean,
+    leave: Float,
+    act: (Task, String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val cards = deck.cards
+    val index = pager.currentPage.coerceIn(cards.indices)
+    fun move(to: Int) {
+        if (!busy && to in cards.indices)
+            scope.launch { pager.animateScrollToPage(to, animationSpec = spring(stiffness = 380f)) }
+    }
+    HorizontalPager(
+        state = pager,
+        key = { cards[it].quickKey },
+        pageSpacing = 10.dp,
+        userScrollEnabled = !busy,
+        contentPadding =
+            PaddingValues(horizontal = if (cards.size == 1) 17.dp else 36.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().testTag("Check-in cards"),
+    ) { i ->
+        val selected = i == index
+        val task = cards[i]
+        Box(
+            Modifier.graphicsLayer {
+                val distance =
+                    abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceAtMost(1f)
+                scaleY = 1f - .09f * distance
+                alpha = (1f - .32f * distance) * (if (selected) 1f - leave else 1f)
+                if (selected) translationX = -size.width * leave
+            }
+        ) {
+            Box(if (selected) Modifier else Modifier.clearAndSetSemantics {}) {
+                CheckCard(deck, task, busy || !selected || pager.isScrollInProgress, act)
+            }
+            if (!selected)
+                Box(
+                    Modifier.matchParentSize().clickable(
+                        enabled = !busy,
+                        onClickLabel = "Show ${task.h.name}",
+                    ) {
+                        move(i)
+                    }
+                )
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 30.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        if (cards.size > 1)
+            FilledTonalIconButton({ move(index - 1) }, enabled = !busy && index > 0) {
+                Icon(Icons.Default.KeyboardArrowLeft, "Previous check-in")
+            }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (cards.size > 1) {
+                val start = (index - 3).coerceIn(0, maxOf(0, cards.size - 7))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (i in start until minOf(cards.size, start + 7)) {
+                        val width by
+                            animateDpAsState(if (i == index) 16.dp else 7.dp, label = "Position")
+                        Spacer(
+                            Modifier.height(7.dp)
+                                .width(width)
+                                .background(
+                                    if (i == index) lilac else muted.copy(alpha = .32f),
+                                    CircleShape,
+                                )
+                        )
+                    }
+                }
+                Caption("Swipe to browse")
+            }
+            Caption("${index+1} of ${cards.size}", lilac)
+        }
+        if (cards.size > 1)
+            FilledTonalIconButton({ move(index + 1) }, enabled = !busy && index < cards.lastIndex) {
+                Icon(Icons.Default.KeyboardArrowRight, "Next check-in")
+            }
+    }
+}
+
+@Composable
+private fun AllCards(cards: List<Task>, index: Int, close: () -> Unit, choose: (Int) -> Unit) {
+    Sheet(
+        "All check-ins",
+        close,
+        footer = { OutlinedButton(close, Modifier.fillMaxWidth()) { Text("Back to cards") } },
+    ) {
+        Caption("${cards.size} pending")
+        cards.forEachIndexed { i, task ->
+            val active = i == index
+            val shape = RoundedCornerShape(15.dp)
             Row(
                 Modifier.fillMaxWidth()
-                    .zIndex(2f - i)
-                    .padding(horizontal = (10 + i * 9).dp)
-                    .frost(coal, false)
-                    .padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 10.dp),
+                    .background(if (active) lilac.copy(alpha = .12f) else coal, shape)
+                    .border(1.dp, if (active) lilac else muted.copy(alpha = .14f), shape)
+                    .semantics { selected = active }
+                    .clickable { choose(i) }
+                    .padding(13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                QuickIcon(item, false)
-                Text(
-                    item.h.name,
-                    Modifier.weight(1f).padding(horizontal = 9.dp),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Caption(item.timeLabel())
+                QuickIcon(task, false)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(task.h.name, fontWeight = FontWeight.SemiBold)
+                    Caption(task.timeLabel())
+                }
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = lilac)
             }
         }
+        Caption("Tap a habit to open its card.")
     }
 }
 
@@ -307,41 +402,77 @@ internal fun MainActivity.QuickCheck(
     var current by remember { mutableStateOf(initial) }
     var last by remember { mutableStateOf<QuickEdit?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var step by remember { mutableIntStateOf(1) }
+    // Bind page keys and count to the same immutable list, including during undo.
+    val cards = current.cards
+    var startPage by remember { mutableIntStateOf(0) }
+    val pager = key(cards) { rememberPagerState(initialPage = startPage) { cards.size } }
+    var showAll by remember { mutableStateOf(false) }
+    val leave = remember { Animatable(0f) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }
+            .collect { _ ->
+                if (pager.isScrollInProgress && !busy && preferences.getBoolean("haptic", true))
+                    haptic.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                    )
+            }
+    }
     val done = current.cards.isEmpty()
     LaunchedEffect(resumeCount) {
         if (!busy && !done && resumeCount > 0) {
             val latest = deck()
-            if (!busy && current.cards != latest.cards) current = latest
+            if (!busy && current.cards != latest.cards) {
+                val focus = cards.getOrNull(pager.currentPage)?.quickKey
+                startPage = latest.cards.indexOfFirst { it.quickKey == focus }.coerceAtLeast(0)
+                current = latest
+            }
         }
     }
-    val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     fun change(t: Task?, action: String) {
-        if (busy || (t == null && last == null) || (t != null && t != current.cards.firstOrNull()))
+        if (
+            busy ||
+                pager.isScrollInProgress ||
+                (t == null && last == null) ||
+                (t != null && t != current.cards.getOrNull(pager.currentPage))
+        )
             return
+        val index = pager.currentPage
+        val restoreKey = last?.task?.quickKey
         busy = true
         scope.launch {
             try {
                 if (t == null) {
-                    if (undoQuick(last!!)) step = maxOf(1, step - 1)
-                    else toast("Check-in already changed")
+                    if (!undoQuick(last!!)) toast("Check-in already changed")
                     last = null
                 } else {
                     last = recordQuick(t, action)
                     if (last != null) {
-                        step++
+                        leave.animateTo(1f, tween(190))
                         if (preferences.getBoolean("haptic", true))
-                            feedback.performHapticFeedback(
+                            haptic.performHapticFeedback(
                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
                             )
                     } else toast("Schedule updated")
                 }
-                current = deck()
+                val updated = deck()
+                val next =
+                    if (t == null) updated.cards.indexOfFirst { it.quickKey == restoreKey } else -1
+                startPage =
+                    if (next >= 0) next else index.coerceIn(0, maxOf(0, updated.cards.lastIndex))
+                current = updated
+                leave.snapTo(0f)
             } finally {
                 busy = false
             }
         }
     }
+    if (showAll && !done)
+        AllCards(current.cards, pager.currentPage, { showAll = false }) { i ->
+            showAll = false
+            pager.requestScrollToPage(i)
+        }
     BackHandler { if (!busy) close() }
     LaunchedEffect(done, busy) {
         if (done && !busy) {
@@ -361,10 +492,10 @@ internal fun MainActivity.QuickCheck(
             .daylight(light, now.hour)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 17.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
                 painterResource(R.drawable.icon_mark),
                 null,
@@ -373,7 +504,7 @@ internal fun MainActivity.QuickCheck(
             Text("  Daymark", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp)
             if (!done) OutlinedButton(close, enabled = !busy) { Text("Later") }
         }
-        Column {
+        Column(Modifier.padding(horizontal = 17.dp)) {
             Text(
                 "$period check-in",
                 fontSize = 28.sp,
@@ -381,40 +512,37 @@ internal fun MainActivity.QuickCheck(
                 lineHeight = 34.sp,
             )
             val count = current.cards.size
-            Caption(
-                if (done) "All caught up" else "$count check-in${if(count==1)"" else "s"} due now"
-            )
-        }
-        AnimatedContent(
-            current,
-            contentKey = { it.cards.firstOrNull()?.quickKey },
-            transitionSpec = {
-                (slideInVertically(tween(290)) { it / 5 } + fadeIn(tween(240)))
-                    .togetherWith(slideOutHorizontally(tween(225)) { -it } + fadeOut(tween(200)))
-                    .using(SizeTransform(clip = false))
-            },
-            label = "Advance check-in",
-        ) { shown ->
-            if (shown.cards.isEmpty()) {
-                val scale = remember { Animatable(.55f) }
-                LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = .44f)) }
-                Column(
-                    Modifier.fillMaxWidth().frost(coal, true).padding(34.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        null,
-                        Modifier.size(80.dp).graphicsLayer {
-                            scaleX = scale.value
-                            scaleY = scale.value
-                        },
-                        tint = mint,
-                    )
-                    Title("Check-ins saved")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Caption(if (done) "All caught up" else "$count pending")
                 }
-            } else CardStack(shown, step, busy) { t, action -> change(t, action) }
+                if (!done)
+                    TextButton({ showAll = true }, enabled = !busy && !pager.isScrollInProgress) {
+                        Icon(Icons.Default.List, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("View all")
+                    }
+            }
         }
+        if (done) {
+            val scale = remember { Animatable(.55f) }
+            LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = .44f)) }
+            Column(
+                Modifier.fillMaxWidth().frost(coal, true).padding(34.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    null,
+                    Modifier.size(80.dp).graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    },
+                    tint = mint,
+                )
+                Title("Check-ins saved")
+            }
+        } else key(pager) { BrowseCards(current, pager, busy, leave.value, ::change) }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val previous = last
             if (previous != null)

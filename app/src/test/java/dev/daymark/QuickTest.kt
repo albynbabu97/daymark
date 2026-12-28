@@ -58,6 +58,66 @@ class QuickTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun browseWithoutWritingThenActAndUndoOnMiddleCard() {
+        val a = ui.activity
+        val dao = a.database().store()
+        val water = Habit(name = "Water", times = "00:00", rank = 1, start = today)
+        val items = listOf(walk, water, book)
+        fun expect(label: String) {
+            ui.mainClock.advanceTimeBy(1000)
+            ui.waitUntil(12000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            ui.waitForIdle()
+        }
+        try {
+            runBlocking { items.forEach { dao.save(it) } }
+            a.preferences.edit().remove("quickShown").commit()
+            ui.activityRule.scenario.recreate()
+            expect("1 of 3")
+            val carousel = ui.onNodeWithTag("Check-in cards")
+            carousel.performTouchInput { swipeLeft(startX = width * .8f, endX = width * .2f) }
+            expect("2 of 3")
+            carousel.performTouchInput { swipeRight(startX = width * .2f, endX = width * .8f) }
+            expect("1 of 3")
+            carousel.performTouchInput {
+                click(androidx.compose.ui.geometry.Offset(width - 12f, centerY))
+            }
+            expect("2 of 3")
+            ui.onNodeWithContentDescription("Next check-in").performClick()
+            expect("3 of 3")
+            ui.onNodeWithText("View all").performClick()
+            expect("All check-ins")
+            ui.onNodeWithText("Water")
+                .assertHasClickAction()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            ui.mainClock.advanceTimeBy(500)
+            ui.onNodeWithText("All check-ins").assertDoesNotExist()
+            ui.onNodeWithText("Water").assertIsDisplayed()
+            expect("2 of 3")
+            Assert.assertTrue(
+                runBlocking { a.history().marks.none { m -> items.any { it.id == m.habit } } }
+            )
+            ui.onNodeWithText("Mark done").performClick()
+            expect("Undo · Water")
+            Assert.assertEquals(
+                "Done",
+                runBlocking { a.history().progress(water, today, "00:00")?.status },
+            )
+            ui.onNodeWithText("Undo · Water").performScrollTo().performClick()
+            expect("2 of 3")
+            ui.onNodeWithText("Water").assertIsDisplayed()
+            Assert.assertNull(runBlocking { a.history().progress(water, today, "00:00") })
+        } finally {
+            runBlocking {
+                items.forEach {
+                    dao.clear(it.id)
+                    dao.remove(it)
+                }
+            }
+        }
+    }
+
+    @Test
     fun unlockActUndoDismissAndDisable() {
         val a = ui.activity
         val prefs = a.preferences
@@ -96,7 +156,7 @@ class QuickTest {
             click("Mark missed")
             waitText("Check-ins saved")
             click("Undo · Read")
-            waitText("2 of 2")
+            waitText("1 of 1")
             click("Later")
             waitText("Check in")
             prefs.edit().remove("lock").commit()
