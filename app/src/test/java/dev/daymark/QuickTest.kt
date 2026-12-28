@@ -171,6 +171,9 @@ class QuickTest {
             ui.mainClock.advanceTimeBy(550)
         }
         fun click(label: String) {
+            ui.waitUntil(12000) {
+                ui.onAllNodes(hasText(label) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
             ui.onNodeWithText(label).performScrollTo().performClick()
         }
         try {
