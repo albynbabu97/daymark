@@ -133,6 +133,10 @@ class LockTest {
                     ui.onNodeWithText("Unlock Daymark").assertDoesNotExist()
                 }
                 away(seconds)
+                Assert.assertFalse("Session still authenticated after $mode", a.session.authenticated.value)
+                ui.waitUntil(5000) {
+                    ui.onAllNodesWithText("Unlock Daymark").fetchSemanticsNodes().isNotEmpty()
+                }
                 ui.onNodeWithText("Unlock Daymark").assertExists()
                 ui.onNodeWithText("Consistency").assertDoesNotExist()
             }

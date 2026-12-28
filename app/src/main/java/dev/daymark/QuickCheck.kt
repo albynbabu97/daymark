@@ -82,12 +82,31 @@ internal suspend fun Context.undoQuick(edit: QuickEdit): Boolean =
         true
     }
 
-internal data class Deck(val data: History, val cards: List<Task>)
+internal data class Deck(
+    val data: History,
+    val cards: List<Task>,
+    val upcoming: Set<String> = emptySet(),
+)
 
-internal suspend fun Context.deck(): Deck =
+internal fun History.checkInDeck(time: LocalTime, preview: Boolean): Deck {
+    val due = pending(time)
+    if (!preview) return Deck(this, due)
+    val later =
+        tasks(today)
+            .filter {
+                it.state == "Open" &&
+                    !it.h.archived &&
+                    it.slot.isNotBlank() &&
+                    LocalTime.parse(it.slot) > time
+            }
+            .sortedBy { it.slot }
+    return Deck(this, due + later, later.map { it.quickKey }.toSet())
+}
+
+internal suspend fun Context.deck(preview: Boolean = false): Deck =
     database().withTransaction {
         val data = history()
-        Deck(data, data.pending(LocalTime.now()))
+        data.checkInDeck(LocalTime.now(), preview)
     }
 
 private fun Modifier.frost(surface: Color, front: Boolean): Modifier {
@@ -233,6 +252,11 @@ private fun CheckCard(deck: Deck, t: Task, busy: Boolean, act: (Task, String) ->
                 .joinToString(" · ")
                 .ifBlank { t.h.kind }
         )
+        if (t.quickKey in deck.upcoming) {
+            HorizontalDivider()
+            Caption("Upcoming · Check in from ${t.timeLabel()}", lilac)
+            return@Column
+        }
         Button({ act(t, "Done") }, Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !busy) {
             Icon(Icons.Default.Check, null)
             Spacer(Modifier.width(8.dp))
@@ -396,7 +420,8 @@ internal fun MainActivity.QuickCheck(
     initial: Deck,
     light: Boolean,
     now: LocalDateTime,
-    close: () -> Unit,
+    preview: Boolean,
+    close: (Deck) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf(initial) }
@@ -419,10 +444,15 @@ internal fun MainActivity.QuickCheck(
             }
     }
     val done = current.cards.isEmpty()
-    LaunchedEffect(resumeCount) {
-        if (!busy && !done && resumeCount > 0) {
-            val latest = deck()
-            if (!busy && current.cards != latest.cards) {
+    LaunchedEffect(resumeCount, now.minute) {
+        if (!busy && resumeCount > 0) {
+            val prior = current
+            val latest = deck(preview)
+            if (
+                !busy &&
+                    current === prior &&
+                    (current.cards != latest.cards || current.upcoming != latest.upcoming)
+            ) {
                 val focus = cards.getOrNull(pager.currentPage)?.quickKey
                 startPage = latest.cards.indexOfFirst { it.quickKey == focus }.coerceAtLeast(0)
                 current = latest
@@ -456,13 +486,13 @@ internal fun MainActivity.QuickCheck(
                             )
                     } else toast("Schedule updated")
                 }
-                val updated = deck()
+                val updated = deck(preview)
                 val next =
                     if (t == null) updated.cards.indexOfFirst { it.quickKey == restoreKey } else -1
                 startPage =
                     if (next >= 0) next else index.coerceIn(0, maxOf(0, updated.cards.lastIndex))
-                current = updated
                 leave.snapTo(0f)
+                current = updated
             } finally {
                 busy = false
             }
@@ -473,11 +503,11 @@ internal fun MainActivity.QuickCheck(
             showAll = false
             pager.requestScrollToPage(i)
         }
-    BackHandler { if (!busy) close() }
+    BackHandler { if (!busy) close(current) }
     LaunchedEffect(done, busy) {
-        if (done && !busy) {
+        if (done && !busy && last != null) {
             delay(4500)
-            close()
+            close(current)
         }
     }
     val period =
@@ -502,7 +532,7 @@ internal fun MainActivity.QuickCheck(
                 Modifier.size(40.dp).background(Color(0xff174f82), CircleShape),
             )
             Text("  Daymark", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            if (!done) OutlinedButton(close, enabled = !busy) { Text("Later") }
+            if (!done) OutlinedButton({ close(current) }, enabled = !busy) { Text("Later") }
         }
         Column(Modifier.padding(horizontal = 17.dp)) {
             Text(
@@ -540,7 +570,7 @@ internal fun MainActivity.QuickCheck(
                     },
                     tint = mint,
                 )
-                Title("Check-ins saved")
+                Title(if (last == null) "No pending check-ins today" else "Check-ins saved")
             }
         } else key(pager) { BrowseCards(current, pager, busy, leave.value, ::change) }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -553,8 +583,9 @@ internal fun MainActivity.QuickCheck(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            else if (!done) Caption("Skipping keeps your streak intact.")
-            TextButton(close, enabled = !busy) { Text("Go to Today   →") }
+            else if (!done && cards.getOrNull(pager.currentPage)?.quickKey !in current.upcoming)
+                Caption("Skipping keeps your streak intact.")
+            TextButton({ close(current) }, enabled = !busy) { Text("Go to Today   →") }
         }
     }
 }

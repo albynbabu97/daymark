@@ -18,6 +18,49 @@ class QuickTest {
     private val book = Habit(name = "Read", start = today)
 
     @Test
+    fun previewDoesNotChangeWhenTheReminderBecomesDue() {
+        val later = walk.copy(times = "19:00")
+        val data = History(listOf(later), emptyList(), today)
+        Assert.assertTrue(data.checkInDeck(LocalTime.NOON, false).cards.isEmpty())
+        val preview = data.checkInDeck(LocalTime.NOON, true)
+        Assert.assertEquals(setOf(preview.cards.single().quickKey), preview.upcoming)
+        val evening = data.checkInDeck(LocalTime.of(19, 0), true)
+        Assert.assertTrue(evening.upcoming.isEmpty())
+        Assert.assertEquals(preview.cards, evening.cards)
+    }
+
+    @Test
+    fun oldReleaseDismissalDoesNotHideDueCards() {
+        val a = ui.activity
+        val prefs = a.preferences
+        val dao = a.database().store()
+        try {
+            runBlocking { dao.save(walk) }
+            prefs
+                .edit()
+                .putString("quickRelease", "previous")
+                .putStringSet("quickShown", setOf("${walk.id}/$today/00:00"))
+                .commit()
+            ui.activityRule.scenario.recreate()
+            ui.waitUntil(12000) {
+                ui.onAllNodesWithText("Later").fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Later").performClick()
+            ui.onNodeWithText("Check in").assertIsDisplayed()
+            runBlocking { dao.remove(walk) }
+            ui.onNodeWithText("Check in").performClick()
+            ui.waitUntil(12000) {
+                ui.onAllNodesWithText("No pending check-ins today")
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+        } finally {
+            runBlocking { dao.remove(walk) }
+            prefs.edit().remove("quickRelease").remove("quickShown").commit()
+        }
+    }
+
+    @Test
     fun filtersAndOrdersDueSlots() {
         val habit = walk.copy(times = "08:00,10:00,12:00")
         val data =
@@ -105,6 +148,7 @@ class QuickTest {
             )
             ui.onNodeWithText("Undo · Water").performScrollTo().performClick()
             expect("2 of 3")
+            ui.waitUntil(5000) { ui.onNodeWithText("Water").isDisplayed() }
             ui.onNodeWithText("Water").assertIsDisplayed()
             Assert.assertNull(runBlocking { a.history().progress(water, today, "00:00") })
         } finally {

@@ -114,6 +114,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         updateRecentsPrivacy()
+        widgetEntry = intent.hasExtra("destination")
         selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
         setContent {
             var light by remember { mutableStateOf(preferences.getBoolean("light", true)) }
@@ -180,6 +181,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private var widgetEntry = false
     private var widgetLaunch by mutableIntStateOf(0)
     private var selectedTab by mutableIntStateOf(0)
 
@@ -188,6 +190,7 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         if (intent.hasExtra("destination")) {
             selectedTab = intent.getIntExtra("destination", 0).coerceIn(0, 5)
+            widgetEntry = true
             widgetLaunch++
         }
     }
@@ -217,12 +220,19 @@ class MainActivity : FragmentActivity() {
         }
 
         var quickEnabled by remember { mutableStateOf(preferences.getBoolean("quick", true)) }
+        val release = remember {
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        }
+        var preview by remember(widgetLaunch) { mutableStateOf(false) }
         var quick by remember(widgetLaunch) { mutableStateOf<Deck?>(null) }
         val savedGlow = remember { Animatable(0f) }
         var savedId by remember { mutableStateOf<String?>(null) }
         var editingCounter by remember { mutableStateOf<Counter?>(null) }
         var editor by remember { mutableStateOf<Habit?>(null) }
-        LaunchedEffect(resumeCount) {
+        LaunchedEffect(resumeCount, widgetLaunch) {
+            if (resumeCount == 0) return@LaunchedEffect
+            val fromWidget = widgetEntry
+            widgetEntry = false
             val instant = LocalDateTime.now()
             if (day == today) day = instant.toLocalDate().toEpochDay()
             now = instant
@@ -233,26 +243,35 @@ class MainActivity : FragmentActivity() {
                     day == instant.toLocalDate().toEpochDay() &&
                     quick == null &&
                     editor == null &&
-                    !intent.hasExtra("destination")
+                    !fromWidget
             ) {
                 val pending = deck()
-                val shown = preferences.getStringSet("quickShown", emptySet()).orEmpty()
+                val shown =
+                    if (preferences.getString("quickRelease", null) == release)
+                        preferences.getStringSet("quickShown", emptySet()).orEmpty()
+                    else emptySet()
                 if (
                     pending.cards.any { it.quickKey !in shown } &&
                         selectedTab == 0 &&
                         editor == null
-                )
+                ) {
+                    preview = false
                     quick = pending
+                }
             }
         }
         val opened = quick
         if (opened != null) {
             if (opened.data.today != today) LaunchedEffect(today) { quick = null }
             else
-                QuickCheck(opened, light, now) {
+                QuickCheck(opened, light, now, preview) { visible ->
                     preferences
                         .edit()
-                        .putStringSet("quickShown", opened.cards.map { it.quickKey }.toSet())
+                        .putString("quickRelease", release)
+                        .putStringSet(
+                            "quickShown",
+                            visible.cards.map { it.quickKey }.toSet() - visible.upcoming,
+                        )
                         .apply()
                     quick = null
                     selectedTab = 0
@@ -373,6 +392,38 @@ class MainActivity : FragmentActivity() {
                                     Icon(Icons.Default.Add, "Add habit")
                                 }
                         }
+                        if (page == 0 && day == today && quickEnabled) {
+                            val due = history.pending(now.toLocalTime()).size
+                            val later =
+                                history.tasks(today).count {
+                                    it.state == "Open" && !it.h.archived
+                                } - due
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .glass(lilac, RoundedCornerShape(18.dp))
+                                    .clickable {
+                                        scope.launch {
+                                            val pending = deck(preview = true)
+                                            if (selectedTab == 0 && editor == null) {
+                                                preview = true
+                                                quick = pending
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Quick check-in", fontWeight = FontWeight.SemiBold)
+                                    Caption(
+                                        if (due + later == 0) "All caught up"
+                                        else "$due due now · $later later"
+                                    )
+                                }
+                                Text("Check in", fontWeight = FontWeight.SemiBold, color = lilac)
+                                Icon(Icons.Default.KeyboardArrowRight, null, tint = lilac)
+                            }
+                        }
                         when (page) {
                             0,
                             3 -> {
@@ -408,20 +459,6 @@ class MainActivity : FragmentActivity() {
                                             if (page == 0) "Schedule" else day.label("EEEE, MMM d")
                                         )
                                     }
-                                    if (
-                                        quickEnabled &&
-                                            page == 0 &&
-                                            day == today &&
-                                            history.pending(now.toLocalTime()).isNotEmpty()
-                                    )
-                                        OutlinedButton({
-                                            scope.launch {
-                                                val pending = deck()
-                                                if (pending.cards.isNotEmpty()) quick = pending
-                                            }
-                                        }) {
-                                            Text("Check in")
-                                        }
                                 }
                                 val skipped = habits.filter { !it.archived && it.skipped(day) }
                                 if (tasks.isEmpty() && skipped.isEmpty())

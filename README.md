@@ -20,13 +20,13 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 
 ![Quick check-in in light and dark themes](docs/quick.png)
 
-When you open Daymark on Today, Quick check-in shows today's outstanding timed entries that are due and any untimed habits. It waits until you unlock Daymark if biometric protection is on. Future reminders and previous dates stay out of the stack.
+When you open Daymark on Today, Quick check-in shows today's outstanding timed entries that are due and any untimed habits. It waits until you unlock Daymark if biometric protection is on. The automatic prompt excludes future reminders and previous dates. Tap **Check in** just below the Today greeting to browse all remaining cards, including read-only previews of later reminders.
 
 - Swipe left or right, tap the edge of a neighboring card, or use the arrows to browse without recording anything. **View all** opens the pending list and highlights the current card. Tap any row to jump to that check-in.
 - **Mark done** completes one check-in, including its full target. **Mark missed** records a miss for that check-in.
 - **Skip day** excuses all slots for that habit today and preserves your streak. It is unavailable once you have logged progress on that habit today.
 - **Undo** returns to the affected card and restores the previous entry, including partial progress. After the final card, you have a few seconds to undo before returning to Today.
-- **Later**, **Go to Today** and Back leave pending cards unchanged. Tap **Check in** beside Schedule to reopen them. The automatic prompt waits for a new due item.
+- **Later**, **Go to Today** and Back leave pending cards unchanged. The automatic prompt waits for a new due item. Updating Daymark resets this dismissal for pending check-ins and respects the Settings toggle.
 - Turn the feature off under **Settings → Personal touches → Quick check-in**.
 
 ### Goals and routines
