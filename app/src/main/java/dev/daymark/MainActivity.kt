@@ -90,7 +90,10 @@ class MainActivity : FragmentActivity() {
         super.onPause()
     }
 
+    internal var resumeCount by mutableIntStateOf(0)
+
     override fun onResume() {
+        resumeCount++
         session.returning()
         super.onResume()
     }
@@ -213,10 +216,50 @@ class MainActivity : FragmentActivity() {
             withContext(Dispatchers.IO) { refresh(this@MainActivity.history()) }
         }
 
+        var quickEnabled by remember { mutableStateOf(preferences.getBoolean("quick", true)) }
+        var quick by remember(widgetLaunch) { mutableStateOf<Deck?>(null) }
         val savedGlow = remember { Animatable(0f) }
         var savedId by remember { mutableStateOf<String?>(null) }
         var editingCounter by remember { mutableStateOf<Counter?>(null) }
         var editor by remember { mutableStateOf<Habit?>(null) }
+        LaunchedEffect(resumeCount) {
+            val instant = LocalDateTime.now()
+            if (day == today) day = instant.toLocalDate().toEpochDay()
+            now = instant
+            if (
+                resumeCount > 0 &&
+                    quickEnabled &&
+                    selectedTab == 0 &&
+                    day == instant.toLocalDate().toEpochDay() &&
+                    quick == null &&
+                    editor == null &&
+                    !intent.hasExtra("destination")
+            ) {
+                val pending = deck()
+                val shown = preferences.getStringSet("quickShown", emptySet()).orEmpty()
+                if (
+                    pending.cards.any { it.quickKey !in shown } &&
+                        selectedTab == 0 &&
+                        editor == null
+                )
+                    quick = pending
+            }
+        }
+        val opened = quick
+        if (opened != null) {
+            if (opened.data.today != today) LaunchedEffect(today) { quick = null }
+            else
+                QuickCheck(opened, light, now) {
+                    preferences
+                        .edit()
+                        .putStringSet("quickShown", opened.cards.map { it.quickKey }.toSet())
+                        .apply()
+                    quick = null
+                    selectedTab = 0
+                    day = today
+                }
+            return
+        }
         val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
         var nickname by remember { mutableStateOf(preferences.getString("nickname", "").orEmpty()) }
         var haptics by remember { mutableStateOf(preferences.getBoolean("haptic", true)) }
@@ -356,7 +399,30 @@ class MainActivity : FragmentActivity() {
                                             .indexOf(it.group())
                                     }
                                 if (page == 0) Dashboard(day, tasks, add, edit) { selectedTab = 1 }
-                                Title(if (page == 0) "Schedule" else day.label("EEEE, MMM d"))
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        Title(
+                                            if (page == 0) "Schedule" else day.label("EEEE, MMM d")
+                                        )
+                                    }
+                                    if (
+                                        quickEnabled &&
+                                            page == 0 &&
+                                            day == today &&
+                                            history.pending(now.toLocalTime()).isNotEmpty()
+                                    )
+                                        OutlinedButton({
+                                            scope.launch {
+                                                val pending = deck()
+                                                if (pending.cards.isNotEmpty()) quick = pending
+                                            }
+                                        }) {
+                                            Text("Check in")
+                                        }
+                                }
                                 val skipped = habits.filter { !it.archived && it.skipped(day) }
                                 if (tasks.isEmpty() && skipped.isEmpty())
                                     Caption("Nothing scheduled for this day.")
@@ -614,6 +680,23 @@ class MainActivity : FragmentActivity() {
                                 Settings(light, changeTheme, history, now)
                                 Panel(lilac, Modifier.fillMaxWidth()) {
                                     Title("Personal touches")
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Title("Quick check-in")
+                                            Caption("Show pending check-ins when you open Daymark.")
+                                        }
+                                        Switch(
+                                            quickEnabled,
+                                            {
+                                                quickEnabled = it
+                                                preferences
+                                                    .edit()
+                                                    .putBoolean("quick", it)
+                                                    .remove("quickShown")
+                                                    .apply()
+                                            },
+                                        )
+                                    }
                                     Field("Greeting name", nickname) {
                                         nickname = it.take(28)
                                         preferences.edit().putString("nickname", nickname).apply()
