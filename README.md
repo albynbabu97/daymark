@@ -16,6 +16,12 @@ Install the signed 2.2 APK over your existing stable version once. From then on,
 
 Tap Update and allow **Install unknown apps** for Daymark if Android asks. Daymark downloads the APK from this repository into its private cache. It checks the package name, version, higher build number and signing certificate against the installed app. Android asks for final installation approval. You can revoke install access afterward. Updates require the stable package and the same signing key. Changing the GitHub repository or APK naming convention requires updating the checker.
 
+### Personalized reminders
+
+Under **Settings → Reminders → Customize reminders**, use `Hi {name}, time for {habits}! 🌞` or include `{time}` for the scheduled time. Set your greeting name under Personal touches. Clear the template for rotating messages. Simultaneous habits appear in one notification. Tap to check them in separately. Biometric protection hides details by default. You can opt into visible messages in the editor, which exposes reminder details to anyone who can see your notifications.
+
+**Test alarm in 1 minute** uses Android’s alarm scheduler. Leave the app and check the notification shade, then look for the last test alarm time in Settings. The instant test only verifies notification posting. If alarms are late, allow precise alarms and check Android’s battery and background settings for Daymark. Android controls the timing of periodic recovery checks. These re-register alarms and can recover an undelivered scheduled reminder from the last two hours on the same day. Force-stopped apps must be reopened.
+
 ### Quick check-in
 
 ![Quick check-in in light and dark themes](docs/quick.png)

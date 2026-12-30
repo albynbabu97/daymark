@@ -60,38 +60,149 @@ internal fun History.upcoming(now: ZonedDateTime = ZonedDateTime.now()) = sequen
     }
 }
 
-internal fun Context.scheduleAlerts(h: History) {
-    val alarms = getSystemService(AlarmManager::class.java)
-    for ((task, at) in h.upcoming()) alarms.scheduleReminder(
-        at.toInstant().toEpochMilli(),
-        signal(task, "ring"),
+private val alarmLock = Any()
+
+private fun Task.batchKey() = "due/$day/$slot"
+
+private fun Task.notificationKey() = "${h.id}/$slot/$day"
+
+private fun Context.batchSignal(task: Task, action: String = "ring") =
+    PendingIntent.getBroadcast(
+        this,
+        0,
+        Intent(this, Reminder::class.java)
+            .setAction(action)
+            .setData(Uri.parse("daymark://batch/${task.day}/${task.slot}")),
+        flags,
     )
+
+internal fun Context.scheduleAlerts(h: History, now: ZonedDateTime = ZonedDateTime.now()) {
+    val alarms = getSystemService(AlarmManager::class.java)
+    val upcoming = h.upcoming(now).distinctBy { it.first.batchKey() }.toList()
+    synchronized(alarmLock) {
+        val armed =
+            preferences
+                .getStringSet("armed", emptySet())
+                .orEmpty()
+                .filter { it.startsWith("due/${h.today}/") }
+                .toMutableSet()
+        for ((task, at) in upcoming) {
+            alarms.scheduleReminder(at.toInstant().toEpochMilli(), batchSignal(task))
+            armed.add(task.batchKey())
+        }
+        preferences.edit().putStringSet("armed", armed).apply()
+        ensureRecovery(upcoming.isNotEmpty() || armed.isNotEmpty())
+    }
+}
+
+private fun Context.postDue(tasks: List<Task>, kind: String, tag: String, silent: Boolean = false) {
+    if (tasks.isEmpty()) return
+    val manager = getSystemService(NotificationManager::class.java)
+    if (!manager.canRemind()) return
+    val copy = copyFor(tasks, kind)
+    val ongoing = tasks.any { it.h.persistent == true }
+    val n =
+        NotificationCompat.Builder(this, "due")
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(copy.title)
+            .setContentText(copy.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(copy.text))
+            .setContentIntent(openApp())
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
+            .setTimeoutAfter(86400000)
+            .setSilent(silent)
+    if (!locked) {
+        if (tasks.size == 1)
+            for (label in listOf("Done", "10 min", "Missed")) n.addAction(
+                0,
+                label,
+                signal(tasks.first(), label),
+            )
+        else n.addAction(0, "Check in", openApp())
+    }
+    manager.notify(tag, 1, n.build())
+    if (!silent && ongoing) {
+        val operation =
+            if (tag == tasks.first().batchKey()) batchSignal(tasks.first(), "repeat")
+            else signal(tasks.first(), "repeat")
+        getSystemService(AlarmManager::class.java)
+            .scheduleReminder(System.currentTimeMillis() + 1800000, operation)
+    }
+}
+
+private fun Context.deliverBatch(tasks: List<Task>) {
+    if (tasks.isEmpty()) return
+    synchronized(alarmLock) {
+        val key = tasks.first().batchKey()
+        val sent = preferences.getStringSet("delivered", emptySet()).orEmpty()
+        if (key in sent || !getSystemService(NotificationManager::class.java).canRemind()) return
+        postDue(tasks, "ring", key)
+        preferences
+            .edit()
+            .putStringSet(
+                "delivered",
+                sent.filter { it.startsWith("due/${tasks.first().day}/") }.toSet() + key,
+            )
+            .putLong("lastReminder", System.currentTimeMillis())
+            .apply()
+    }
+}
+
+internal fun Context.reconcile(h: History, now: ZonedDateTime = ZonedDateTime.now()) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val open = h.tasks(h.today).filter { it.state == "Open" && !it.h.archived }
+    val singles = open.map { it.notificationKey() }.toSet()
+    val batches = open.filter { it.slot.isNotBlank() }.groupBy { it.batchKey() }
+    val armed = preferences.getStringSet("armed", emptySet()).orEmpty()
+    for ((key, tasks) in batches) {
+        if (key !in armed) continue
+        val time = h.today.date().atTime(LocalTime.parse(tasks.first().slot)).atZone(now.zone)
+        if (Duration.between(time, now).toMillis() in 0..7200000L) deliverBatch(tasks)
+    }
+    for (active in manager.activeNotifications.filter { it.id == 1 }) {
+        val tag = active.tag ?: continue
+        val batch = batches[tag]
+        if (batch == null) {
+            if (tag !in singles) manager.cancel(tag, 1)
+        } else if (
+            active.notification.extras.getString(Notification.EXTRA_TEXT) !=
+                copyFor(batch, "ring").text
+        ) {
+            postDue(batch, "ring", tag, silent = true)
+        }
+    }
 }
 
 suspend fun Context.refresh(h: History) {
     scheduleAlerts(h)
+    reconcile(h)
     careAlerts(h)
-    // Retire displayed alerts as soon as the user checks in, edits or archives the habit.
-    val manager = getSystemService(NotificationManager::class.java)
-    val open =
-        h.tasks(h.today)
-            .filter { it.state == "Open" && !it.h.archived }
-            .map { it.notificationKey() }
-            .toSet()
-    manager.activeNotifications
-        .filter { it.id == 1 && it.tag != null && it.tag !in open }
-        .forEach { manager.cancel(it.tag, it.id) }
     updateWidgets(h)
 }
 
-private fun Task.notificationKey() = "${h.id}/$slot/$day"
+class Reschedule : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val ticket = goAsync()
+        val app = c.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                app.refresh(app.history())
+            } finally {
+                ticket.finish()
+            }
+        }
+    }
+}
 
 class Reminder : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val ticket = goAsync()
+        val app = c.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                process(c, i)
+                process(app, i)
             } finally {
                 ticket.finish()
             }
@@ -99,65 +210,47 @@ class Reminder : BroadcastReceiver() {
     }
 
     internal suspend fun process(c: Context, i: Intent) {
-        val parts = i.data?.pathSegments
-        if (i.action != "care" && parts?.size == 3) {
-            val history = c.history()
+        if (i.action == "probe") {
+            c.testReminder(scheduled = true)
+            return
+        }
+        val parts = i.data?.pathSegments.orEmpty()
+        val history = c.history()
+        val open = history.tasks(history.today).filter { it.state == "Open" && !it.h.archived }
+        if (i.data?.host == "batch" && parts.size == 2) {
+            if (parts[0] == history.today.toString()) {
+                val batch = open.filter { it.slot == parts[1] }
+                if (i.action == "ring") c.deliverBatch(batch)
+                else if (i.action == "repeat" && batch.any { it.h.persistent == true })
+                    c.postDue(batch, "repeat", batch.first().batchKey())
+            }
+        } else if (parts.size == 3) {
             val task =
-                history.tasks(history.today).find {
+                open.find {
                     it.h.id == parts[0] &&
                         it.slot.ifEmpty { "untimed" } == parts[1] &&
-                        it.day.toString() == parts[2] &&
-                        it.state == "Open" &&
-                        !it.h.archived
+                        it.day.toString() == parts[2]
                 }
-            if (task != null) handle(c, task, i.action)
+            if (task != null)
+                when (i.action) {
+                    "ring" -> c.deliverBatch(open.filter { it.slot == task.slot })
+                    "later" -> c.postDue(listOf(task), "later", task.notificationKey())
+                    "repeat" ->
+                        if (task.h.persistent == true) {
+                            val manager = c.getSystemService(NotificationManager::class.java)
+                            if (manager.activeNotifications.any { it.tag == task.batchKey() }) {
+                                val group = open.filter { it.slot == task.slot }
+                                c.postDue(group, "repeat", task.batchKey())
+                            } else c.postDue(listOf(task), "repeat", task.notificationKey())
+                        }
+                    "widgetDone" ->
+                        if (c.widgetMode == "Full") c.database().store().save(task.mark("Done"))
+                    "10 min" -> if (!c.locked) c.snooze(task)
+                    "Done",
+                    "Missed" -> if (!c.locked) c.database().store().save(task.mark(i.action!!))
+                }
         }
         c.refresh(c.history())
-    }
-
-    private suspend fun handle(c: Context, t: Task, action: String?) {
-        val manager = c.getSystemService(NotificationManager::class.java)
-        val key = t.notificationKey()
-        manager.cancel(key, 1)
-        if (
-            action == "ring" || action == "later" || (action == "repeat" && t.h.persistent == true)
-        ) {
-            val n =
-                NotificationCompat.Builder(c, "due")
-                    .setSmallIcon(R.drawable.logo)
-                    .setContentTitle(if (c.locked) "Daymark" else t.h.name)
-                    .setContentText(
-                        if (c.locked) "A habit is due"
-                        else "${t.slot}  •  ${t.h.note.ifBlank { t.h.kind }}"
-                    )
-                    .setContentIntent(c.openApp())
-                    .setOngoing(t.h.persistent == true)
-                    .setAutoCancel(t.h.persistent != true)
-                    .setTimeoutAfter(86400000)
-            if (!c.locked)
-                for (label in listOf("Done", "10 min", "Missed")) n.addAction(
-                    0,
-                    label,
-                    c.signal(t, label),
-                )
-            if (manager.canRemind()) {
-                manager.notify(key, 1, n.build())
-                if (t.h.persistent == true)
-                    c.getSystemService(AlarmManager::class.java)
-                        .scheduleReminder(
-                            System.currentTimeMillis() + 1800000,
-                            c.signal(t, "repeat"),
-                        )
-            }
-        } else if (action == "widgetDone") {
-            if (c.widgetMode == "Full") c.database().store().save(t.mark("Done"))
-        } else if (!c.locked) {
-            when (action) {
-                "10 min" -> c.snooze(t)
-                "Done",
-                "Missed" -> c.database().store().save(t.mark(action))
-            }
-        }
     }
 }
 
@@ -182,8 +275,8 @@ private fun Context.careAlerts(history: History) {
                 3,
                 NotificationCompat.Builder(this, "due")
                     .setSmallIcon(R.drawable.logo)
-                    .setContentTitle(if (locked) "Daymark" else h.name)
-                    .setContentText(if (locked) "Review your care supplies" else warning)
+                    .setContentTitle(if (locked) "Daymark" else "A little heads-up · ${h.name} 🌿")
+                    .setContentText(if (locked) "Time for a little supply check 🌿" else warning)
                     .setAutoCancel(true)
                     .setContentIntent(openApp())
                     .build(),
@@ -206,9 +299,16 @@ private fun Context.careAlerts(history: History) {
 }
 
 internal fun Context.snooze(t: Task) {
-    getSystemService(NotificationManager::class.java).cancel(t.notificationKey(), 1)
+    val manager = getSystemService(NotificationManager::class.java)
+    manager.cancel(t.notificationKey(), 1)
+    val grouped =
+        manager.activeNotifications.any {
+            it.tag == t.batchKey() && it.notification.actions?.size == 1
+        }
+    if (!grouped) manager.cancel(t.batchKey(), 1)
     getSystemService(AlarmManager::class.java).apply {
         cancel(signal(t, "repeat"))
+        if (!grouped) cancel(batchSignal(t, "repeat"))
         scheduleReminder(System.currentTimeMillis() + 600000, signal(t, "later"))
     }
 }

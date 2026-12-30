@@ -215,7 +215,7 @@ class MainActivity : FragmentActivity() {
             }
         }
         val history = remember(habits, marks, today) { History(habits, marks, today) }
-        LaunchedEffect(history, counters, light) {
+        LaunchedEffect(history, counters, light, resumeCount) {
             withContext(Dispatchers.IO) { refresh(this@MainActivity.history()) }
         }
 

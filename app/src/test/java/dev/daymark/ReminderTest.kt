@@ -84,7 +84,9 @@ class ReminderTest {
                 val ring = shadowOf(app.signal(task, "ring")).savedIntent
                 receiver.process(app, ring)
                 val alert = notifications.activeNotifications.single { it.id == 1 }.notification
-                assertEquals("Read", alert.extras.getString(Notification.EXTRA_TITLE))
+                assertTrue(
+                    alert.extras.getString(Notification.EXTRA_TEXT)!!.contains("Time for Read")
+                )
                 assertEquals(
                     listOf("Done", "10 min", "Missed"),
                     alert.actions.map { it.title.toString() },
@@ -110,5 +112,112 @@ class ReminderTest {
                 notifications.cancelAll()
             }
         }
+    }
+
+    @Test
+    fun personalizedCopyAndPrivacy() {
+        val tasks =
+            listOf("Vitamin C", "Omega 3", "Walk").map {
+                Task(Habit(name = it), 1, "09:00", "Open")
+            }
+        val custom = "Hi {name}, time for {habits} at {time}!"
+        assertEquals(
+            "Hi Albyn, time for Vitamin C at 09:00!",
+            reminderCopy(tasks.take(1), "Albyn", custom, false, "ring").text,
+        )
+        assertTrue(
+            reminderCopy(tasks.take(2), "Albyn", custom, false, "ring")
+                .text
+                .startsWith("Hi Albyn, time for Vitamin C and Omega 3")
+        )
+        assertTrue(
+            reminderCopy(tasks, "Albyn", "", false, "ring")
+                .text
+                .contains("Vitamin C, Omega 3, and Walk")
+        )
+        for (kind in listOf("ring", "later", "repeat")) {
+            val private = reminderCopy(tasks, "Albyn", custom, true, kind)
+            assertFalse(private.toString().contains("Albyn"))
+            assertFalse(private.toString().contains("Vitamin"))
+        }
+    }
+
+    @Test
+    fun oneAlarmForTwoHabitsAndRecoveryDoesNotDoubleNotify() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        val receiver = Reminder()
+        val today = LocalDate.now()
+        val day = today.toEpochDay()
+        val habits = listOf("Vitamin C", "Omega 3").map { Habit(name = it, times = "09:00") }
+        runBlocking(Dispatchers.IO) {
+            val dao = app.database().store()
+            try {
+                habits.forEach { dao.save(it) }
+                val h = app.history()
+                val before = today.atTime(8, 55).atZone(ZoneId.systemDefault())
+                app.scheduleAlerts(h, before)
+                val operation =
+                    shadowOf(alarms)
+                        .scheduledAlarms
+                        .single { shadowOf(it.operation).savedIntent.action == "ring" }
+                        .operation
+                val intent = shadowOf(operation).savedIntent
+                assertEquals("batch", intent.data!!.host)
+                app.preferences.edit().putString("nickname", "Albyn").apply()
+                app.reconcile(h, before)
+                assertTrue(manager.activeNotifications.none { it.id == 1 })
+                app.reconcile(h, before.plusMinutes(15))
+                val notification = manager.activeNotifications.single { it.id == 1 }.notification
+                assertTrue(
+                    notification.extras.getString(Notification.EXTRA_TITLE)!!.contains("Albyn")
+                )
+                val body = notification.extras.getString(Notification.EXTRA_TEXT)!!
+                habits.forEach { assertTrue(body.contains(it.name)) }
+                assertEquals("Check in", notification.actions.single().title.toString())
+                dao.save(Mark(habits.first().id, day, "09:00", "Done"))
+                app.reconcile(app.history(), before.plusMinutes(20))
+                val remaining = manager.activeNotifications.single { it.id == 1 }.notification
+                assertEquals(3, remaining.actions.size)
+                assertFalse(
+                    remaining.extras.getString(Notification.EXTRA_TEXT)!!.contains("Vitamin C")
+                )
+                manager.cancelAll()
+                receiver.process(app, intent)
+                assertTrue(manager.activeNotifications.none { it.id == 1 })
+            } finally {
+                for (habit in habits) {
+                    dao.clear(habit.id)
+                    dao.remove(habit)
+                }
+                app.preferences
+                    .edit()
+                    .remove("nickname")
+                    .remove("armed")
+                    .remove("delivered")
+                    .apply()
+                manager.cancelAll()
+            }
+        }
+    }
+
+    @Test
+    fun scheduledProbeUsesTheAlarmReceiver() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        app.scheduleProbe()
+        val alarm =
+            shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single {
+                shadowOf(it.operation).savedIntent.action == "probe"
+            }
+        assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 55000L..60000L)
+        runBlocking(Dispatchers.IO) {
+            Reminder().process(app, shadowOf(alarm.operation).savedIntent)
+        }
+        assertTrue(
+            app.getSystemService(NotificationManager::class.java).activeNotifications.any {
+                it.id == 4
+            }
+        )
     }
 }

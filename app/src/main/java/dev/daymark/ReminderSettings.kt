@@ -37,16 +37,34 @@ internal fun NotificationManager.reminderChannel(): NotificationChannel {
 internal fun NotificationManager.canRemind() =
     areNotificationsEnabled() && reminderChannel().importance != NotificationManager.IMPORTANCE_NONE
 
-internal fun Context.testReminder() {
+internal fun Context.scheduleProbe() {
+    val operation =
+        PendingIntent.getBroadcast(
+            this,
+            23,
+            Intent(this, Reminder::class.java).setAction("probe"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    getSystemService(AlarmManager::class.java)
+        .scheduleReminder(System.currentTimeMillis() + 60000, operation)
+}
+
+internal fun Context.testReminder(scheduled: Boolean = false) {
     val manager = getSystemService(NotificationManager::class.java)
+    if (scheduled) preferences.edit().putLong("probeReceived", System.currentTimeMillis()).apply()
     if (manager.canRemind())
         manager.notify(
-            2,
+            if (scheduled) 4 else 2,
             NotificationCompat.Builder(this, "due")
                 .setSmallIcon(R.drawable.logo)
-                .setContentTitle("Daymark")
-                .setContentText("Test reminder · Notifications are working.")
-                .setTimeoutAfter(60000)
+                .setContentTitle(
+                    if (scheduled) "Daymark · Alarm delivered 🎯" else "Daymark · Hello there 👋"
+                )
+                .setContentText(
+                    if (scheduled) "Your one-minute test arrived via Android alarms."
+                    else "Ping! Notifications work. Try the one-minute alarm next."
+                )
+                .setTimeoutAfter(if (scheduled) 3600000L else 60000L)
                 .setAutoCancel(true)
                 .build(),
         )
@@ -111,7 +129,76 @@ internal fun MainActivity.ReminderSettings(history: History, now: java.time.Loca
                 else "Next scheduled alert · $it"
             )
         }
-        if (enabled) Button({ testReminder() }) { Text("Send test notification") }
+        var template by remember {
+            mutableStateOf(preferences.getString("reminderTemplate", "").orEmpty())
+        }
+        var customize by remember { mutableStateOf(false) }
+        OutlinedButton({ customize = !customize }) {
+            Text(if (customize) "Close message editor" else "Customize reminders")
+        }
+        if (customize) {
+            Field("Reminder message", template) {
+                template = it.take(200)
+                preferences.edit().putString("reminderTemplate", template).apply()
+            }
+            Caption(
+                "Use {name}, {habits} and {time}. Leave blank for playful greetings. Saved automatically."
+            )
+            val examples =
+                listOf("Vitamin C", "Omega 3").map {
+                    Task(Habit(name = it), history.today, "09:00", "Open")
+                }
+            var reveal by remember { mutableStateOf(!hideReminderDetails) }
+            if (locked) {
+                Text("Show personalized reminders while locked")
+                Caption(
+                    "Anyone who sees notifications could read your name, habit names and notes. Check-ins still require unlocking."
+                )
+                Switch(
+                    reveal,
+                    { enabledDetails ->
+                        reveal = enabledDetails
+                        preferences.edit().putBoolean("showReminderDetails", enabledDetails).apply()
+                        if (!enabledDetails)
+                            manager.activeNotifications
+                                .filter { it.id == 1 }
+                                .forEach { manager.cancel(it.tag, it.id) }
+                    },
+                )
+            }
+            val sample =
+                reminderCopy(
+                    examples,
+                    preferences.getString("nickname", "").orEmpty(),
+                    template,
+                    locked && !reveal,
+                    "ring",
+                )
+            Caption("Example · ${sample.title}")
+            Text(sample.text)
+            if (locked && !reveal) Caption("Your reminder details are hidden.")
+            else Caption("Edit your greeting name under Personal touches.")
+        }
+        if (enabled) {
+            Button({ testReminder() }) { Text("Send test notification") }
+            OutlinedButton({
+                scheduleProbe()
+                toast("Alarm scheduled. Leave Daymark and wait one minute.")
+            }) {
+                Text("Test alarm in 1 minute")
+            }
+            Caption(
+                "This tests background delivery. Android can delay it without precise alarm access."
+            )
+            listOf("probeReceived" to "Last test alarm", "lastReminder" to "Last reminder posted")
+                .forEach { (key, label) ->
+                    val stamp = remember(now, revision) { preferences.getLong(key, 0L) }
+                    if (stamp > 0)
+                        Caption(
+                            "$label · ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(stamp))}"
+                        )
+                }
+        }
         OutlinedButton({
             val intent =
                 Intent(
