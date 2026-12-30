@@ -82,4 +82,19 @@ class GoalsTest {
         assertFalse(newer("v3.0.0-debug", "2.2.0"))
         assertFalse(newer("v2/evil", "2.2.0"))
     }
+
+    @Test
+    fun yearCountsExcludeSkippedAndFutureDays() {
+        val first = java.time.LocalDate.of(2024, 1, 1).toEpochDay()
+        val habit = h.copy(start = first, times = "08:00,18:00").skipDay(first + 1)
+        val marks =
+            listOf(
+                Mark(h.id, first, "08:00", "Done"),
+                Mark(h.id, first, "18:00", "Done"),
+                Mark(h.id, first + 2, "08:00", "Frozen"),
+            )
+        val year = History(listOf(habit), marks, first + 365)
+        assertEquals(YearTotals(2, 730, 725, 1, 2, 1, 365), year.totals(first, first + 500))
+        assertEquals(YearTotals(0, 0, 0, 0, 0, 0, 0), year.totals(first - 365, first - 1))
+    }
 }

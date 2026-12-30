@@ -210,14 +210,39 @@ class ReminderTest {
             shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single {
                 shadowOf(it.operation).savedIntent.action == "probe"
             }
-        assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 55000L..60000L)
-        runBlocking(Dispatchers.IO) {
-            Reminder().process(app, shadowOf(alarm.operation).savedIntent)
-        }
+        assertTrue(alarm.triggerAtMs - android.os.SystemClock.elapsedRealtime() in 55000L..60000L)
+        assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP, alarm.type)
+        val intent = shadowOf(alarm.operation).savedIntent
+        assertTrue(intent.flags and android.content.Intent.FLAG_RECEIVER_FOREGROUND != 0)
+        val job =
+            app.getSystemService(android.app.job.JobScheduler::class.java).getPendingJob(probeJob)!!
+        assertEquals(intent.getLongExtra("due", 0), job.extras.getLong("due"))
+        Reminder().onReceive(app, intent)
+        app.deliverProbe(job.extras.getLong("due"), "Backup job")
+        assertEquals("Alarm", app.preferences.getString("probeSource", null))
         assertTrue(
             app.getSystemService(NotificationManager::class.java).activeNotifications.any {
                 it.id == 4
             }
+        )
+    }
+
+    @Test
+    fun backupTestPostsOnceAndIgnoresStaleAlarms() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        app.scheduleProbe()
+        val due = app.preferences.getLong("probeDue", 0L)
+        app.deliverProbe(due - 1, "Alarm")
+        assertFalse(app.preferences.contains("probeSource"))
+        app.deliverProbe(due, "Backup job")
+        app.deliverProbe(due, "Alarm")
+        assertEquals("Backup job", app.preferences.getString("probeSource", null))
+        val alert =
+            app.getSystemService(NotificationManager::class.java).activeNotifications.single {
+                it.id == 4
+            }
+        assertTrue(
+            alert.notification.extras.getString(Notification.EXTRA_TEXT)!!.contains("Backup job")
         )
     }
 }

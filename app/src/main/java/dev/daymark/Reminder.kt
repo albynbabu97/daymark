@@ -23,6 +23,7 @@ internal fun Context.signal(t: Task, action: String) =
         this,
         0,
         Intent(this, Reminder::class.java)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             .setAction(action)
             .setData(
                 Uri.parse("daymark://task/${t.h.id}/${t.slot.ifEmpty { "untimed" }}/${t.day}")
@@ -71,6 +72,7 @@ private fun Context.batchSignal(task: Task, action: String = "ring") =
         this,
         0,
         Intent(this, Reminder::class.java)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             .setAction(action)
             .setData(Uri.parse("daymark://batch/${task.day}/${task.slot}")),
         flags,
@@ -91,6 +93,9 @@ internal fun Context.scheduleAlerts(h: History, now: ZonedDateTime = ZonedDateTi
             armed.add(task.batchKey())
         }
         preferences.edit().putStringSet("armed", armed).apply()
+        upcoming
+            .minOfOrNull { it.second.toInstant().toEpochMilli() }
+            ?.let { armBackup(nextJob, it) }
         ensureRecovery(upcoming.isNotEmpty() || armed.isNotEmpty())
     }
 }
@@ -198,6 +203,10 @@ class Reschedule : BroadcastReceiver() {
 
 class Reminder : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action == "probe") {
+            c.applicationContext.deliverProbe(i.getLongExtra("due", 0L), "Alarm")
+            return
+        }
         val ticket = goAsync()
         val app = c.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
@@ -211,7 +220,7 @@ class Reminder : BroadcastReceiver() {
 
     internal suspend fun process(c: Context, i: Intent) {
         if (i.action == "probe") {
-            c.testReminder(scheduled = true)
+            c.deliverProbe(i.getLongExtra("due", 0L), "Alarm")
             return
         }
         val parts = i.data?.pathSegments.orEmpty()

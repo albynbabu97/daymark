@@ -37,37 +37,134 @@ internal fun NotificationManager.reminderChannel(): NotificationChannel {
 internal fun NotificationManager.canRemind() =
     areNotificationsEnabled() && reminderChannel().importance != NotificationManager.IMPORTANCE_NONE
 
-internal fun Context.scheduleProbe() {
-    val operation =
-        PendingIntent.getBroadcast(
-            this,
-            23,
-            Intent(this, Reminder::class.java).setAction("probe"),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-    getSystemService(AlarmManager::class.java)
-        .scheduleReminder(System.currentTimeMillis() + 60000, operation)
-}
+private val probeLock = Any()
 
-internal fun Context.testReminder(scheduled: Boolean = false) {
+internal fun Context.scheduleProbe() =
+    synchronized(probeLock) {
+        val due = System.currentTimeMillis() + 60000L
+        val intent =
+            Intent(this, Reminder::class.java)
+                .setAction("probe")
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra("due", due)
+        val operation =
+            PendingIntent.getBroadcast(
+                this,
+                23,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
+            )
+        val alarm = getSystemService(AlarmManager::class.java)
+        val trigger = android.os.SystemClock.elapsedRealtime() + 60000L
+        preferences
+            .edit()
+            .putLong("probeDue", due)
+            .remove("probeSource")
+            .remove("probeReceived")
+            .apply()
+        getSystemService(NotificationManager::class.java).cancel(4)
+        val exact =
+            alarm.precise() &&
+                try {
+                    alarm.setExactAndAllowWhileIdle(
+                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                        trigger,
+                        operation,
+                    )
+                    true
+                } catch (_: SecurityException) {
+                    false
+                }
+        if (!exact)
+            alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, operation)
+        val backup = armBackup(probeJob, due)
+        preferences.edit().putBoolean("probeExact", exact).putBoolean("probeBackup", backup).apply()
+    }
+
+internal fun Context.deliverProbe(due: Long, source: String) =
+    synchronized(probeLock) {
+        if (
+            due <= 0L ||
+                due != preferences.getLong("probeDue", 0L) ||
+                preferences.contains("probeSource")
+        )
+            return@synchronized
+        val now = System.currentTimeMillis()
+        val status =
+            when {
+                now - due > 3600000L -> "Expired"
+                !getSystemService(NotificationManager::class.java).canRemind() ->
+                    "Notifications blocked"
+                else -> {
+                    testReminder(source)
+                    source
+                }
+            }
+        preferences.edit().putLong("probeReceived", now).putString("probeSource", status).apply()
+    }
+
+internal fun Context.testReminder(source: String? = null) {
     val manager = getSystemService(NotificationManager::class.java)
-    if (scheduled) preferences.edit().putLong("probeReceived", System.currentTimeMillis()).apply()
+    val scheduled = source != null
     if (manager.canRemind())
         manager.notify(
             if (scheduled) 4 else 2,
             NotificationCompat.Builder(this, "due")
                 .setSmallIcon(R.drawable.logo)
                 .setContentTitle(
-                    if (scheduled) "Daymark · Alarm delivered 🎯" else "Daymark · Hello there 👋"
+                    if (scheduled) "Daymark · Test delivered 🎯" else "Daymark · Hello there 👋"
                 )
                 .setContentText(
-                    if (scheduled) "Your one-minute test arrived via Android alarms."
+                    if (scheduled) "Your one-minute test arrived via $source."
                     else "Ping! Notifications work. Try the one-minute alarm next."
                 )
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setTimeoutAfter(if (scheduled) 3600000L else 60000L)
                 .setAutoCancel(true)
                 .build(),
         )
+}
+
+@Composable
+private fun MainActivity.ProbeStatus(revision: Int) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val due = remember(revision) { preferences.getLong("probeDue", 0) }
+    if (due == 0L) return
+    val source = preferences.getString("probeSource", null)
+    LaunchedEffect(due, source, revision) {
+        do {
+            now = System.currentTimeMillis()
+            if (source != null || now > due + 3600000L) break
+            kotlinx.coroutines.delay(if (now < due + 15000L) 1000L else 5000L)
+        } while (true)
+    }
+    val seconds = (due - now + 999L) / 1000L
+    Caption(
+        when {
+            source != null ->
+                "Last test · $source · " +
+                    java.text.DateFormat.getTimeInstance()
+                        .format(java.util.Date(preferences.getLong("probeReceived", 0)))
+            seconds > 0 ->
+                "Test in ${seconds}s · " +
+                    (if (preferences.getBoolean("probeExact", false)) "Precise alarm"
+                    else "Approximate alarm") +
+                    (if (preferences.getBoolean("probeBackup", false)) " + backup" else "")
+            else -> "No delivery confirmed yet. Check precise alarms and background battery access."
+        }
+    )
+    if (source == "Backup job" || (source == null && seconds <= 0)) {
+        OutlinedButton({
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                )
+            )
+        }) {
+            Text("Open app settings")
+        }
+    }
 }
 
 @Composable
@@ -183,6 +280,7 @@ internal fun MainActivity.ReminderSettings(history: History, now: java.time.Loca
             Button({ testReminder() }) { Text("Send test notification") }
             OutlinedButton({
                 scheduleProbe()
+                revision++
                 toast("Alarm scheduled. Leave Daymark and wait one minute.")
             }) {
                 Text("Test alarm in 1 minute")
@@ -190,14 +288,14 @@ internal fun MainActivity.ReminderSettings(history: History, now: java.time.Loca
             Caption(
                 "This tests background delivery. Android can delay it without precise alarm access."
             )
-            listOf("probeReceived" to "Last test alarm", "lastReminder" to "Last reminder posted")
-                .forEach { (key, label) ->
-                    val stamp = remember(now, revision) { preferences.getLong(key, 0L) }
-                    if (stamp > 0)
-                        Caption(
-                            "$label · ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(stamp))}"
-                        )
-                }
+            ProbeStatus(revision)
+            listOf("lastReminder" to "Last reminder posted").forEach { (key, label) ->
+                val stamp = remember(now, revision) { preferences.getLong(key, 0L) }
+                if (stamp > 0)
+                    Caption(
+                        "$label · ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(stamp))}"
+                    )
+            }
         }
         OutlinedButton({
             val intent =

@@ -52,7 +52,7 @@ private fun PairMetrics(first: @Composable () -> Unit, second: @Composable () ->
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
+internal fun Detail(label: String, value: String) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -379,4 +379,5 @@ fun Trends(history: History) {
                 }
         }
     Heat(view)
+    YearHistory(view, selected?.name ?: "All habits")
 }

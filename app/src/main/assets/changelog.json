@@ -1,0 +1,157 @@
+[
+  {
+    "version": "v2.5.0",
+    "date": "2026-12-30",
+    "changes": [
+      "Group and personalize same-time reminders, recover missed alarms and test background delivery",
+      "Wait for check-in actions to finish before tapping undo in UI tests"
+    ]
+  },
+  {
+    "version": "v2.4.2",
+    "date": "2026-12-28",
+    "changes": [
+      "Keep check-in cards accessible after updates and preview later reminders from Today"
+    ]
+  },
+  {
+    "version": "v2.4.1",
+    "date": "2026-12-28",
+    "changes": [
+      "Browse pending check-ins with upright swipeable cards and a jump list"
+    ]
+  },
+  {
+    "version": "v2.4.0",
+    "date": "2026-12-28",
+    "changes": [
+      "Add an optional Quick Check-in deck with undo, time-aware prompts and frosted cards"
+    ]
+  },
+  {
+    "version": "v2.3.1",
+    "date": "2026-12-26",
+    "changes": [
+      "Honor auto-lock on confirmed Back without flashing the biometric gate"
+    ]
+  },
+  {
+    "version": "v2.3.0",
+    "date": "2026-12-25",
+    "changes": [
+      "Redesign Streaks with interactive mountain progress, raised rewards and curved app navigation"
+    ]
+  },
+  {
+    "version": "v2.2.3",
+    "date": "2026-12-25",
+    "changes": [
+      "Excuse one habit day and honor timed lock intervals through screen-off"
+    ]
+  },
+  {
+    "version": "v2.2.2",
+    "date": "2026-12-23",
+    "changes": [
+      "Keep unlock sessions through app switches, confirm exit, clear the keyboard and simplify reports and awards"
+    ]
+  },
+  {
+    "version": "v2.2.1",
+    "date": "2026-12-23",
+    "changes": [
+      "Clear the status bar in habit sheets, outline secondary actions and replace the navigation fade with a contour shadow"
+    ]
+  },
+  {
+    "version": "v2.2.0",
+    "date": "2026-12-23",
+    "changes": [
+      "Bring daily rhythms, flexible goals, care tracking, streak awards, reports and signed in-app updates to Daymark 2.2"
+    ]
+  },
+  {
+    "version": "v1.7.1",
+    "date": "2026-12-23",
+    "changes": [
+      "Allow screenshots and anchor centered navigation to the full bottom edge"
+    ]
+  },
+  {
+    "version": "v1.7.0",
+    "date": "2026-12-22",
+    "changes": [
+      "Restore active tab labels and improve reminder scheduling, permissions and delivery checks"
+    ]
+  },
+  {
+    "version": "v1.6.2",
+    "date": "2026-12-22",
+    "changes": [
+      "Center icon-only active tabs and curve the navigation bar around both edge selections"
+    ]
+  },
+  {
+    "version": "v1.6.1",
+    "date": "2026-12-22",
+    "changes": [
+      "Center selected tab content, round the navigation cutout and compact streak rows"
+    ]
+  },
+  {
+    "version": "v1.6.0",
+    "date": "2026-12-22",
+    "changes": [
+      "Add biometric lock timing, floating tabs, compact habits and clearer controls in both themes"
+    ]
+  },
+  {
+    "version": "v1.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      "Redesign Daymark in mist blue, add streak award sharing and a 1×1 fire widget"
+    ]
+  },
+  {
+    "version": "v1.4.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Introduce animated sunrise lock screen with biometric feedback and light and dark palettes"
+    ]
+  },
+  {
+    "version": "v1.3.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Add four compact widgets, adaptive sunrise icon and animated habit sheets"
+    ]
+  },
+  {
+    "version": "v1.2.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Show distinct launcher previews, add widget privacy controls and refine both themes"
+    ]
+  },
+  {
+    "version": "v1.1.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Add persistent light and dark themes and four privacy-aware Daymark widgets",
+      "Exercise habit check-in in Robolectric and automate owner-side signing setup"
+    ]
+  },
+  {
+    "version": "v1.0.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Request current SDK packages explicitly to avoid retired tools package",
+      "Gate stable tag publishing on CI, sign with Actions secrets and verify APK",
+      "Build Compose dashboard, editing, calendar, streaks, insights, Drive backups and biometric lock",
+      "Bootstrap Daymark and add Room history, recurrence, reminders and widget",
+      "docs: add Daymark UI reference and implementation guidance",
+      "ci: fix release command arguments",
+      "ci: add Android build, test and tag-based APK releases"
+    ]
+  }
+]

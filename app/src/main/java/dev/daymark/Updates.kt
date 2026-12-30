@@ -239,5 +239,6 @@ internal fun MainActivity.Updates(settings: Boolean) {
             if (busy) LinearProgressIndicator()
             if (tag != null) Button({ update() }, enabled = !busy) { Text("Install $tag") }
             OutlinedButton({ checkNow(true) }, enabled = !busy) { Text("Check for updates") }
+            ChangeLog(current)
         }
 }

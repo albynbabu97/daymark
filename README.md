@@ -20,7 +20,11 @@ Tap Update and allow **Install unknown apps** for Daymark if Android asks. Dayma
 
 Under **Settings → Reminders → Customize reminders**, use `Hi {name}, time for {habits}! 🌞` or include `{time}` for the scheduled time. Set your greeting name under Personal touches. Clear the template for rotating messages. Simultaneous habits appear in one notification. Tap to check them in separately. Biometric protection hides details by default. You can opt into visible messages in the editor, which exposes reminder details to anyone who can see your notifications.
 
-**Test alarm in 1 minute** uses Android’s alarm scheduler. Leave the app and check the notification shade, then look for the last test alarm time in Settings. The instant test only verifies notification posting. If alarms are late, allow precise alarms and check Android’s battery and background settings for Daymark. Android controls the timing of periodic recovery checks. These re-register alarms and can recover an undelivered scheduled reminder from the last two hours on the same day. Force-stopped apps must be reopened.
+**Test alarm in 1 minute** schedules a wake-up alarm and an independent backup job. Leave Daymark without force-stopping it. Return to Settings → Reminders to see which ran first and when. The instant test only checks notification posting. Android can delay both paths. If delivery is late, allow precise alarms and check Battery under Android’s app settings for Daymark.
+
+**Insights → Consistency → Yearly totals** shows the last 365 days. Use Earlier to browse calendar years. Skipped and future days do not count.
+
+**Settings → Full changelog** below the update controls lists changes by release offline. CI regenerates the bundled history from Git tags and commit subjects. Run `python3 scripts/changelog.py` from a full checkout before packaging locally.
 
 ### Quick check-in
 
